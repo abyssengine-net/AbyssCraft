@@ -1,0 +1,53 @@
+{
+  "abyssScene": 9,
+  "ui": {
+    "class": "DebugScreen"
+  },
+  "assets": [],
+  "entities": [
+    {
+      "id": 72700000000001,
+      "name": "Screen",
+      "components": {
+        "Node": {},
+        "UiClasses": {
+          "0": "debug"
+        },
+        "UiStyleSheets": {
+          "sheets": [
+            {
+              "css": "ui/debug.css",
+              "guid": "1a28042ab8b222e1d9de8b4e1cae6405"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": 72700000000002,
+      "name": "Left",
+      "parent": 0,
+      "components": {
+        "Text": {
+          "0": ""
+        },
+        "UiClasses": {
+          "0": "lines"
+        }
+      }
+    },
+    {
+      "id": 72700000000003,
+      "name": "Right",
+      "parent": 0,
+      "components": {
+        "Text": {
+          "0": ""
+        },
+        "UiClasses": {
+          "0": "lines right"
+        }
+      }
+    }
+  ]
+}

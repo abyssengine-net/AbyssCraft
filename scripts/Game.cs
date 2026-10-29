@@ -12,8 +12,8 @@ namespace AbyssCraft;
 /// Exit. As it starts, the sky, the block atlas and its icons, the hands and the sun, and the
 /// player's settings applied. A world played is streamed round the player, fogged at its edge and
 /// under water, the sea moving and the HUD over it; the cursor is locked to look once the game is
-/// clicked; E opens the inventory and Escape the pause menu, the world held still. It is saved every
-/// two minutes, as it is left, and as the game ends.
+/// clicked; E opens the inventory, Escape the pause menu, the world held still, and F3 the debug
+/// screen. It is saved every two minutes, as it is left, and as the game ends.
 /// </summary>
 public sealed class Game : IPlugin
 {
@@ -23,10 +23,10 @@ public sealed class Game : IPlugin
     /// <summary>How much wider the view is at a sprint: the genre's 15 percent.</summary>
     public const float SprintWidening = 0.15f;
 
-    /// <summary>The sky's color, sRGB, which the world fades into before the edge of what is drawn.</summary>
+    /// <summary>The sky's color by day, sRGB, behind the title and its menus; a world played has the sky's of its time of day.</summary>
     public static readonly Vector4 SkyColor = new(0.6f, 0.76f, 0.98f, 1f);
 
-    /// <summary>The color of water seen from in it, sRGB.</summary>
+    /// <summary>The color of water seen from in it by day, sRGB; darker as the light goes.</summary>
     public static readonly Vector4 WaterColor = new(0.08f, 0.22f, 0.5f, 1f);
 
     // How far the eye sees in water before all of it is water's color.
@@ -36,14 +36,17 @@ public sealed class Game : IPlugin
     private static Session? s_session;
     private static bool s_menu;
 
-    // Whether the eye was in water when the sky was last colored; null before it was.
-    private static bool? s_under;
+    // What the sky behind the world was last colored; null before it was.
+    private static Vector4? s_air;
 
     /// <summary>The camera's field of view, in degrees from the top of the view to the bottom: the settings'.</summary>
     public static float FieldOfView { get; set; } = 70f;
 
     /// <summary>The world being played: its blocks and what draws them; none at the title.</summary>
     public static Streamer? Streamer => s_session?.Streamer;
+
+    /// <summary>The world being played, with where it is kept; none at the title.</summary>
+    public static Session? Session => s_session;
 
     /// <summary>Every block's icon, as the hotbar and the inventory show them, once the game has started.</summary>
     public static Icons? Icons { get; private set; }
@@ -56,7 +59,7 @@ public sealed class Game : IPlugin
 
         // Built at every Play in the editor, which keeps the statics of the play before: what they hold
         // starts again here, as it does in a game on its own.
-        (s_session, s_menu, s_under, Icons, FieldOfView) = (null, false, null, null, 70f);
+        (s_session, s_menu, s_air, Icons, FieldOfView) = (null, false, null, null, 70f);
         Sea.Clear();
         Inventory.Clear();
         Players.Add(schedule);
@@ -95,7 +98,7 @@ public sealed class Game : IPlugin
                 await Play(world, flow, session, icons);
                 session.End();
                 s_session = null;
-                s_under = null;
+                s_air = null;
                 world.SetClearColor(SkyColor.X, SkyColor.Y, SkyColor.Z);
                 if (Players.Camera != 0)
                 {
@@ -155,6 +158,31 @@ public sealed class Game : IPlugin
             }
         });
 
+        // F3 shows the debug screen over a world played, and hides it; it goes with the world.
+        schedule.AddFlow("Debug", async flow =>
+        {
+            ulong open = 0;
+            while (true)
+            {
+                await flow.NextFrame();
+                bool asked = s_session is not null && !s_menu && s_world.Input.Pressed(Actions.Player.Debug);
+                if (open == 0 && asked)
+                {
+                    open = s_world.Ui.Open<DebugScreen>(modal: false, sortOrder: 5);
+                }
+                else if (open != 0 && (asked || s_session is null))
+                {
+                    s_world.Ui.Close(open);
+                    open = 0;
+                }
+
+                if (open != 0)
+                {
+                    s_world.Ui.Find<DebugScreen>()?.Step(s_world);
+                }
+            }
+        });
+
         // Looking while the cursor is locked, which takes a frame or two to happen, and which the
         // editor undoes with Escape too; a click on the game locks it again, while a world is played
         // with no menu over it.
@@ -190,8 +218,8 @@ public sealed class Game : IPlugin
             if (Players.Camera != 0)
             {
                 seen = View(world, seen);
-                Air(world, streamer);
                 Sky.Step(world);
+                Air(world, streamer);
             }
 
             Hands.Step(world, streamer);
@@ -245,9 +273,10 @@ public sealed class Game : IPlugin
         return now;
     }
 
-    // The air the camera sees through: the sky's fog, whole a little before the nearest edge of the
-    // columns drawn, so the world fades out rather than ends; in water, the water's, close, the sky
-    // its color too. Told every frame, which writes nothing while the fog is as told.
+    // The air the camera sees through: the sky's fog in the sky's color now, whole a little before
+    // the nearest edge of the columns drawn, so the world fades out rather than ends; in water, the
+    // water's, close, darker as the light goes, the sky its color too. Told every frame, which writes
+    // nothing while the fog is as told.
     private static void Air(World world, Streamer streamer)
     {
         Vector3 eye = Players.Eye;
@@ -256,12 +285,14 @@ public sealed class Game : IPlugin
             && (eye.Y - y < Mesher.WaterTop || streamer.BlockAt(x, y + 1, z) == Block.Water);
 
         float edge = (streamer.ViewDistance * Column.Size) - 4f;
-        world.SetFog(Players.Camera, under ? CameraFog.Linear(WaterColor, 0.5f, WaterSight) : CameraFog.Linear(SkyColor, edge * 0.6f, edge));
-        if (under != s_under)
+        Vector4 air = under
+            ? new Vector4(new Vector3(WaterColor.X, WaterColor.Y, WaterColor.Z) * (0.15f + (0.85f * Sky.Daylight)), 1f)
+            : new Vector4(Sky.Color, 1f);
+        world.SetFog(Players.Camera, under ? CameraFog.Linear(air, 0.5f, WaterSight) : CameraFog.Linear(air, edge * 0.6f, edge));
+        if (air != s_air)
         {
-            Vector4 sky = under ? WaterColor : SkyColor;
-            world.SetClearColor(sky.X, sky.Y, sky.Z);
-            s_under = under;
+            world.SetClearColor(air.X, air.Y, air.Z);
+            s_air = air;
         }
     }
 }

@@ -76,6 +76,22 @@ public partial struct Player
     [Tooltip("Meters a second up it hops out of water at, Jump held against a ledge.")]
     public float ClimbOut = 7f;
 
+    /// <summary>Meters a second flying: the genre's 10.9.</summary>
+    [Tooltip("Meters a second flying: the genre's 10.9.")]
+    public float FlySpeed = 10.9f;
+
+    /// <summary>Meters a second flying with Sprint held.</summary>
+    [Tooltip("Meters a second flying with Sprint held.")]
+    public float FlySprintSpeed = 21.6f;
+
+    /// <summary>Meters a second up flying with Jump held, and down with Crouch.</summary>
+    [Tooltip("Meters a second up flying with Jump held, and down with Crouch.")]
+    public float FlyClimb = 7.5f;
+
+    /// <summary>Meters a second faster or slower each second flying: quicker than on foot, as nothing holds it back.</summary>
+    [Tooltip("Meters a second faster or slower each second flying: quicker than on foot, as nothing holds it back.")]
+    public float FlyAcceleration = 40f;
+
     /// <summary>Where its feet are after the last step.</summary>
     [HideInInspector]
     public Vector3 Current;
@@ -145,7 +161,12 @@ public static class Players
     // How far from a face the body stops: what keeps it from counting as inside the block it rests on.
     private const float Skin = 1e-4f;
 
+    // How soon after one press of Jump another starts or stops flying, in seconds: the genre's double tap.
+    private const float DoubleTap = 0.3f;
+
     private static bool s_jump;
+    private static float s_sinceJump = float.MaxValue;
+    private static bool s_toggleFlying;
     private static bool s_place;
     private static (float Yaw, float Pitch)? s_face;
     private static bool s_exact;
@@ -182,8 +203,17 @@ public static class Players
     /// <summary>How far up the eyes look, in degrees, as last turned: what a save keeps.</summary>
     public static float Pitch { get; private set; }
 
-    /// <summary>Whether the player crouches, Crouch held: slow, its eyes lower, and kept from walking off an edge.</summary>
+    /// <summary>Whether the player crouches, Crouch held on foot: slow, its eyes lower, and kept from walking off an edge.</summary>
     public static bool Crouching { get; private set; }
+
+    /// <summary>
+    /// Whether the player flies, Jump pressed twice quickly: no gravity, faster, up with Jump and
+    /// down with Crouch, until Jump is pressed twice again or it comes down on the ground.
+    /// </summary>
+    public static bool Flying { get; private set; }
+
+    /// <summary>Whether the player's body is in water after the last step.</summary>
+    public static bool Swimming { get; private set; }
 
     /// <summary>How high the eyes are above the feet now: <see cref="EyeHeight"/>, lower while crouching, eased between.</summary>
     public static float EyeLift { get; private set; } = EyeHeight;
@@ -204,8 +234,16 @@ public static class Players
         {
             Vector2 look = Looking ? context.Input.Vector(Actions.Player.Look) : Vector2.Zero;
 
-            // A press is a frame's, and a frame may have no step: held until a step takes it.
-            s_jump |= context.Input.Pressed(Actions.Player.Jump);
+            // A press is a frame's, and a frame may have no step: held until a step takes it. A second
+            // press soon after the first starts or stops flying, as the genre's double tap does.
+            bool pressed = context.Input.Pressed(Actions.Player.Jump);
+            s_jump |= pressed;
+            s_sinceJump += context.DeltaTime;
+            if (pressed)
+            {
+                s_toggleFlying |= s_sinceJump < DoubleTap;
+                s_sinceJump = s_sinceJump < DoubleTap ? float.MaxValue : 0f;
+            }
 
             // The eyes lower as the player crouches and rise as it stands, eased rather than at once.
             float lift = EyeHeight - (Crouching ? CrouchDrop : 0f);
@@ -258,11 +296,20 @@ public static class Players
             Streamer? streamer = Game.Streamer;
             Vector2 move = context.Input.Vector(Actions.Player.Move);
             bool sprinting = context.Input.Held(Actions.Player.Sprint);
-            Crouching = context.Input.Held(Actions.Player.Crouch);
+            bool down = context.Input.Held(Actions.Player.Crouch);
 
-            // Held, it jumps again each time it lands, as the genre does.
-            bool jump = s_jump || context.Input.Held(Actions.Player.Jump);
+            // Held, it jumps again each time it lands, as the genre does; flying, it rises.
+            bool up = context.Input.Held(Actions.Player.Jump);
+            bool jump = s_jump || up;
             s_jump = false;
+            if (s_toggleFlying)
+            {
+                Flying = !Flying;
+                s_toggleFlying = false;
+            }
+
+            // Crouch held in the air while flying takes it down rather than crouching it.
+            Crouching = down && !Flying;
             float yaw = Facing.X == 0f && Facing.Z == 0f ? 0f : MathF.Atan2(-Facing.X, -Facing.Z);
             var forward = new Vector3(-MathF.Sin(yaw), 0f, -MathF.Cos(yaw));
             var right = new Vector3(MathF.Cos(yaw), 0f, -MathF.Sin(yaw));
@@ -304,17 +351,31 @@ public static class Players
                         wish = Vector3.Normalize(wish);
                     }
 
-                    who.Swimming = streamer.BlockAt((int)MathF.Floor(who.Current.X), (int)MathF.Floor(who.Current.Y + 0.4f), (int)MathF.Floor(who.Current.Z)) == Block.Water;
-                    float speed = (Crouching ? who.CrouchSpeed : sprinting ? who.SprintSpeed : who.WalkSpeed) * (who.Swimming ? who.SwimFactor : 1f);
-                    (who.Velocity.X, who.Velocity.Z) = Across(who, new Vector2(wish.X, wish.Z) * speed, step);
-                    who.Velocity.Y = who.Swimming ? Swim(who, jump, Crouching, step) : jump && who.OnGround ? who.JumpSpeed : MathF.Max(who.Velocity.Y - (who.Gravity * step), -who.FastestFall);
-                    Sprinting = !who.Swimming && who.SprintSpeed > who.WalkSpeed
-                        ? Math.Clamp((new Vector2(who.Velocity.X, who.Velocity.Z).Length() - who.WalkSpeed) / (who.SprintSpeed - who.WalkSpeed), 0f, 1f)
-                        : 0f;
+                    who.Swimming = !Flying && streamer.BlockAt((int)MathF.Floor(who.Current.X), (int)MathF.Floor(who.Current.Y + 0.4f), (int)MathF.Floor(who.Current.Z)) == Block.Water;
+                    Swimming = who.Swimming;
+                    if (Flying)
+                    {
+                        Fly(ref who, new Vector2(wish.X, wish.Z), sprinting, (up ? 1f : 0f) - (down ? 1f : 0f), step);
+                    }
+                    else
+                    {
+                        float speed = (Crouching ? who.CrouchSpeed : sprinting ? who.SprintSpeed : who.WalkSpeed) * (who.Swimming ? who.SwimFactor : 1f);
+                        (who.Velocity.X, who.Velocity.Z) = Across(who, new Vector2(wish.X, wish.Z) * speed, step);
+                        who.Velocity.Y = who.Swimming ? Swim(who, jump, Crouching, step) : jump && who.OnGround ? who.JumpSpeed : MathF.Max(who.Velocity.Y - (who.Gravity * step), -who.FastestFall);
+                        Sprinting = !who.Swimming && who.SprintSpeed > who.WalkSpeed
+                            ? Math.Clamp((new Vector2(who.Velocity.X, who.Velocity.Z).Length() - who.WalkSpeed) / (who.SprintSpeed - who.WalkSpeed), 0f, 1f)
+                            : 0f;
+                    }
 
                     who.Previous = who.Current;
                     Move(streamer, ref who, who.Velocity * step);
                     Feet = who.Current;
+
+                    // Brought down onto the ground, it walks again, as the genre's flight ends.
+                    if (Flying && who.OnGround)
+                    {
+                        Flying = false;
+                    }
                 }
             }
         });
@@ -322,7 +383,8 @@ public static class Players
 
     /// <summary>
     /// Puts the player in a world as it starts: on the ground at <paramref name="spawn"/> for a new
-    /// one, or just at <paramref name="saved"/>'s feet, facing as it did, for one played before.
+    /// one, or just at <paramref name="saved"/>'s feet, facing as it did and flying if it was, for
+    /// one played before.
     /// </summary>
     public static void Arrive(Vector3 spawn, PlayerState? saved)
     {
@@ -330,13 +392,14 @@ public static class Players
         s_exact = saved is not null;
         s_face = saved is null ? (0f, 0f) : (saved.Yaw, saved.Pitch);
         s_place = true;
+        (Flying, s_toggleFlying, s_sinceJump) = (saved?.Flying ?? false, false, float.MaxValue);
     }
 
     // Everything a play left here, as a game on its own starts: the editor plays a game again with
     // what its last play left in its statics.
     private static void Reset()
     {
-        s_jump = false;
+        (s_jump, s_toggleFlying, s_sinceJump, Flying, Swimming) = (false, false, float.MaxValue, false, false);
         Spawn = new Vector3(0.5f, 120f, 0.5f);
         (s_place, s_face, s_exact, Yaw, Pitch) = (false, null, false, 0f, 0f);
         Facing = -Vector3.UnitZ;
@@ -363,6 +426,27 @@ public static class Players
 
         going += change;
         return (going.X, going.Y);
+    }
+
+    // How fast it goes flying after a step: across toward what is wanted at flying speed, and up or
+    // down as Jump or Crouch is held, each eased toward as fast as flying speeds up, with no gravity;
+    // as far between flying and sprint-flying as it goes widens the view.
+    private static void Fly(ref Player who, Vector2 wish, bool sprinting, float climb, float step)
+    {
+        float most = who.FlyAcceleration * step;
+        Vector2 going = new(who.Velocity.X, who.Velocity.Z);
+        Vector2 change = (wish * (sprinting ? who.FlySprintSpeed : who.FlySpeed)) - going;
+        if (change.LengthSquared() > most * most)
+        {
+            change = Vector2.Normalize(change) * most;
+        }
+
+        going += change;
+        (who.Velocity.X, who.Velocity.Z) = (going.X, going.Y);
+        who.Velocity.Y += Math.Clamp((climb * who.FlyClimb) - who.Velocity.Y, -most, most);
+        Sprinting = who.FlySprintSpeed > who.FlySpeed
+            ? Math.Clamp((going.Length() - who.FlySpeed) / (who.FlySprintSpeed - who.FlySpeed), 0f, 1f)
+            : 0f;
     }
 
     // How fast it goes up in water: pulled down gently, held up while Jump is and down while Crouch is,

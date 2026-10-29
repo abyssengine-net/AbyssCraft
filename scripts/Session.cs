@@ -62,6 +62,7 @@ public sealed class Session
         }
 
         Players.Arrive(Land(terrain), player);
+        Sky.Time = save.Info.Time;
         Log.Info($"playing {save.Info.Name}, seed {save.Info.Seed}, {(player is null ? "new" : "as it was left")}");
         return new Session(world, save, streamer);
     }
@@ -72,7 +73,7 @@ public sealed class Session
         try
         {
             int columns = Streamer.SaveEdited();
-            Saved.Write(new PlayerState(Players.Feet, Players.Yaw, Players.Pitch, Inventory.Selected, Inventory.Snapshot()));
+            Saved.Write(new PlayerState(Players.Feet, Players.Yaw, Players.Pitch, Inventory.Selected, Inventory.Snapshot(), Players.Flying), Sky.Time);
             Log.Info($"saved {Saved.Info.Name}: {columns} columns changed");
         }
         catch (Exception failed) when (failed is IOException or UnauthorizedAccessException)
@@ -87,6 +88,7 @@ public sealed class Session
         Save();
         Streamer.Dispose();
         Hands.Hide(_world);
+        Sky.Hide(_world);
     }
 
     // The nearest dry land to the middle of the world, found outward in rings: where a new world's

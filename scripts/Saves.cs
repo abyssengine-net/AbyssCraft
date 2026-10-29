@@ -6,10 +6,10 @@ using Abyss.Core;
 namespace AbyssCraft;
 
 /// <summary>A world saved: its folder, what it is called, its seed, and when it was made and last played.</summary>
-public sealed record WorldInfo(string Folder, string Name, int Seed, DateTime Created, DateTime Played);
+public sealed record WorldInfo(string Folder, string Name, int Seed, DateTime Created, DateTime Played, float Time = Sky.Morning);
 
-/// <summary>Where the player was in a world, which way they looked, and what they carried.</summary>
-public sealed record PlayerState(Vector3 Feet, float Yaw, float Pitch, int Selected, Stack[] Slots);
+/// <summary>Where the player was in a world, which way they looked, what they carried, and whether they flew.</summary>
+public sealed record PlayerState(Vector3 Feet, float Yaw, float Pitch, int Selected, Stack[] Slots, bool Flying = false);
 
 /// <summary>
 /// A world kept in the player's data folder, under <c>worlds/</c>, a folder each: <c>world.json</c>
@@ -79,7 +79,7 @@ public sealed class WorldSave
         Directory.CreateDirectory(Path.Combine(root, ChunksFolder));
         DateTime now = DateTime.UtcNow;
         var save = new WorldSave(root, new WorldInfo(Path.GetFileName(root), name.Trim().Length > 0 ? name.Trim() : "World", seed, now, now));
-        save.Write(null);
+        save.Write(null, Sky.Morning);
         return save;
     }
 
@@ -140,10 +140,10 @@ public sealed class WorldSave
         Replace(ChunkFile(column.X, column.Z), packed.GetBuffer().AsSpan(0, (int)packed.Length));
     }
 
-    /// <summary>Saves what the world is and where the player is in it, played now.</summary>
-    public void Write(PlayerState? player)
+    /// <summary>Saves what the world is, its time of day, and where the player is in it, played now.</summary>
+    public void Write(PlayerState? player, float time)
     {
-        Info = Info with { Played = DateTime.UtcNow };
+        Info = Info with { Played = DateTime.UtcNow, Time = time };
         using var text = new MemoryStream();
         using (var json = new Utf8JsonWriter(text, new JsonWriterOptions { Indented = true }))
         {
@@ -153,6 +153,7 @@ public sealed class WorldSave
             json.WriteNumber("seed", Info.Seed);
             json.WriteString("created", Info.Created);
             json.WriteString("played", Info.Played);
+            json.WriteNumber("time", Info.Time);
             if (player is not null)
             {
                 json.WriteStartObject("player");
@@ -162,6 +163,7 @@ public sealed class WorldSave
                 json.WriteNumber("yaw", player.Yaw);
                 json.WriteNumber("pitch", player.Pitch);
                 json.WriteNumber("selected", player.Selected);
+                json.WriteBoolean("flying", player.Flying);
                 json.WriteStartArray("slots");
                 foreach (Stack stack in player.Slots)
                 {
@@ -194,7 +196,8 @@ public sealed class WorldSave
             json.GetProperty("name").GetString() ?? "World",
             json.GetProperty("seed").GetInt32(),
             json.GetProperty("created").GetDateTime(),
-            json.GetProperty("played").GetDateTime());
+            json.GetProperty("played").GetDateTime(),
+            json.TryGetProperty("time", out JsonElement time) && time.TryGetSingle(out float day) ? day % 1f : Sky.Morning);
 
         player = null;
         if (json.TryGetProperty("player", out JsonElement saved))
@@ -216,7 +219,8 @@ public sealed class WorldSave
                 saved.GetProperty("yaw").GetSingle(),
                 saved.GetProperty("pitch").GetSingle(),
                 saved.GetProperty("selected").GetInt32(),
-                slots);
+                slots,
+                saved.TryGetProperty("flying", out JsonElement flying) && flying.ValueKind == JsonValueKind.True);
         }
 
         return info;
