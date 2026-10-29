@@ -35,6 +35,23 @@ public partial struct Player
     [Tooltip("The fastest it falls, in meters a second.")]
     public float FastestFall = 78f;
 
+    /// <summary>Meters a second crouching: slow enough to creep to an edge.</summary>
+    [Tooltip("Meters a second crouching: slow enough to creep to an edge.")]
+    public float CrouchSpeed = 1.3f;
+
+    /// <summary>Meters a second faster each second it speeds up on the ground: at 18 it walks at speed in a quarter second.</summary>
+    [Tooltip("Meters a second faster each second it speeds up on the ground: at 18 it walks at speed in a quarter second.")]
+    public float Acceleration = 18f;
+
+    /// <summary>Meters a second slower each second it slows on the ground with nothing pressed.</summary>
+    [Tooltip("Meters a second slower each second it slows on the ground with nothing pressed.")]
+    public float Deceleration = 24f;
+
+    /// <summary>How much of its speeding up and slowing it has in the air: it keeps most of the way it jumped.</summary>
+    [Tooltip("How much of its speeding up and slowing it has in the air: it keeps most of the way it jumped.")]
+    [Range(0f, 1f)]
+    public float AirControl = 0.35f;
+
     /// <summary>How much of its speed it keeps in water.</summary>
     [Tooltip("How much of its speed it keeps in water.")]
     public float SwimFactor = 0.45f;
@@ -118,6 +135,17 @@ public static class Players
     /// <summary>The body's height.</summary>
     public const float Height = 1.8f;
 
+    /// <summary>How much lower the eyes are crouching.</summary>
+    public const float CrouchDrop = 0.3f;
+
+    // How far below its feet something holds a crouching body up: below that, an edge is one it would
+    // fall from.
+    private const float Ledge = 0.6f;
+
+    // How much of a crouching body a block must be under, across and along, to hold it up: a
+    // centimeter, well past the skin moving down needs to meet it.
+    private const float Grip = 0.01f;
+
     // How far from a face the body stops: what keeps it from counting as inside the block it rests on.
     private const float Skin = 1e-4f;
 
@@ -146,6 +174,12 @@ public static class Players
     /// <summary>Whether the mouse looks, its cursor locked in the window.</summary>
     public static bool Looking { get; set; }
 
+    /// <summary>Whether the player crouches, Crouch held: slow, its eyes lower, and kept from walking off an edge.</summary>
+    public static bool Crouching { get; private set; }
+
+    /// <summary>How high the eyes are above the feet now: <see cref="EyeHeight"/>, lower while crouching, eased between.</summary>
+    public static float EyeLift { get; private set; } = EyeHeight;
+
     /// <summary>How far between walking and sprinting the player goes, 0 to 1: what widens the view as it sprints.</summary>
     public static float Sprinting { get; private set; }
 
@@ -164,6 +198,10 @@ public static class Players
 
             // A press is a frame's, and a frame may have no step: held until a step takes it.
             s_jump |= context.Input.Pressed(Actions.Player.Jump);
+
+            // The eyes lower as the player crouches and rise as it stands, eased rather than at once.
+            float lift = EyeHeight - (Crouching ? CrouchDrop : 0f);
+            EyeLift += (lift - EyeLift) * (1f - MathF.Exp(-18f * context.DeltaTime));
             foreach (Chunk chunk in context.Chunks)
             {
                 Span<Transform> transforms = chunk.GetSpan<Transform>(0);
@@ -175,6 +213,7 @@ public static class Players
                     head.Pitch = Math.Clamp(head.Pitch + (look.Y * head.Sensitivity), -89f, 89f);
                     Quaternion turned = Quaternion.CreateFromYawPitchRoll(head.Yaw * (MathF.PI / 180f), head.Pitch * (MathF.PI / 180f), 0f);
                     (transforms[i].RotationX, transforms[i].RotationY, transforms[i].RotationZ, transforms[i].RotationW) = (turned.X, turned.Y, turned.Z, turned.W);
+                    transforms[i].TranslationY = EyeLift;
                     Facing = Vector3.Transform(-Vector3.UnitZ, turned);
                     Camera = chunk.Entities[i];
                 }
@@ -193,7 +232,7 @@ public static class Players
                 {
                     Vector3 drawn = players[i].Placed ? Vector3.Lerp(players[i].Previous, players[i].Current, between) : Spawn;
                     (transforms[i].TranslationX, transforms[i].TranslationY, transforms[i].TranslationZ) = (drawn.X, drawn.Y, drawn.Z);
-                    Eye = drawn + new Vector3(0f, EyeHeight, 0f);
+                    Eye = drawn + new Vector3(0f, EyeLift, 0f);
                 }
             }
         });
@@ -203,6 +242,7 @@ public static class Players
             Streamer? streamer = Game.Streamer;
             Vector2 move = context.Input.Vector(Actions.Player.Move);
             bool sprinting = context.Input.Held(Actions.Player.Sprint);
+            Crouching = context.Input.Held(Actions.Player.Crouch);
 
             // Held, it jumps again each time it lands, as the genre does.
             bool jump = s_jump || context.Input.Held(Actions.Player.Jump);
@@ -242,10 +282,9 @@ public static class Players
                     }
 
                     who.Swimming = streamer.BlockAt((int)MathF.Floor(who.Current.X), (int)MathF.Floor(who.Current.Y + 0.4f), (int)MathF.Floor(who.Current.Z)) == Block.Water;
-                    float speed = (sprinting ? who.SprintSpeed : who.WalkSpeed) * (who.Swimming ? who.SwimFactor : 1f);
-                    who.Velocity.X = wish.X * speed;
-                    who.Velocity.Z = wish.Z * speed;
-                    who.Velocity.Y = who.Swimming ? Swim(who, jump, step) : jump && who.OnGround ? who.JumpSpeed : MathF.Max(who.Velocity.Y - (who.Gravity * step), -who.FastestFall);
+                    float speed = (Crouching ? who.CrouchSpeed : sprinting ? who.SprintSpeed : who.WalkSpeed) * (who.Swimming ? who.SwimFactor : 1f);
+                    (who.Velocity.X, who.Velocity.Z) = Across(who, new Vector2(wish.X, wish.Z) * speed, step);
+                    who.Velocity.Y = who.Swimming ? Swim(who, jump, Crouching, step) : jump && who.OnGround ? who.JumpSpeed : MathF.Max(who.Velocity.Y - (who.Gravity * step), -who.FastestFall);
                     Sprinting = !who.Swimming && who.SprintSpeed > who.WalkSpeed
                         ? Math.Clamp((new Vector2(who.Velocity.X, who.Velocity.Z).Length() - who.WalkSpeed) / (who.SprintSpeed - who.WalkSpeed), 0f, 1f)
                         : 0f;
@@ -268,13 +307,34 @@ public static class Players
         Camera = 0;
         Looking = false;
         Sprinting = 0f;
+        Crouching = false;
+        EyeLift = EyeHeight;
     }
 
-    // How fast it goes up in water: pulled down gently and held up while Jump is, a hard landing in it
-    // slowed quickly rather than at once, and against a ledge with Jump held, up and out over it.
-    private static float Swim(in Player who, bool jump, float step)
+    // How fast it goes across after a step: toward what is wanted, as fast as it speeds up — or, wanting
+    // nothing, slows — and in the air only as much of that as its control has, so it keeps the way it
+    // jumped.
+    private static (float X, float Z) Across(in Player who, Vector2 wanted, float step)
     {
-        float up = who.Velocity.Y - (who.WaterGravity * step) + (jump ? who.SwimStrength * step : 0f);
+        Vector2 going = new(who.Velocity.X, who.Velocity.Z);
+        float rate = (wanted == Vector2.Zero ? who.Deceleration : who.Acceleration) * (who.OnGround || who.Swimming ? 1f : who.AirControl);
+        Vector2 change = wanted - going;
+        float most = rate * step;
+        if (change.LengthSquared() > most * most)
+        {
+            change = Vector2.Normalize(change) * most;
+        }
+
+        going += change;
+        return (going.X, going.Y);
+    }
+
+    // How fast it goes up in water: pulled down gently, held up while Jump is and down while Crouch is,
+    // a hard landing in it
+    // slowed quickly rather than at once, and against a ledge with Jump held, up and out over it.
+    private static float Swim(in Player who, bool jump, bool down, float step)
+    {
+        float up = who.Velocity.Y - (who.WaterGravity * step) + (jump ? who.SwimStrength * step : 0f) - (down ? who.SwimStrength * step : 0f);
         if (up < -who.SinkSpeed)
         {
             up += (-who.SinkSpeed - up) * (1f - MathF.Exp(-8f * step));
@@ -307,7 +367,11 @@ public static class Players
             who.Velocity.Y = 0f;
         }
 
+        // Crouching on the ground, it goes no further across or along than something holds it up.
+        bool edges = Crouching && who.OnGround && !who.Swimming && Supported(streamer, at);
+
         float across = Clamp(streamer, at, 0, by.X);
+        across = edges ? Held(streamer, at, 0, across) : across;
         at.X += across;
         if (across != by.X)
         {
@@ -315,6 +379,7 @@ public static class Players
         }
 
         float along = Clamp(streamer, at, 2, by.Z);
+        along = edges ? Held(streamer, at, 2, along) : along;
         at.Z += along;
         if (along != by.Z)
         {
@@ -324,6 +389,65 @@ public static class Players
         who.Blocked = across != by.X || along != by.Z;
 
         who.Current = at;
+    }
+
+    // How far of `moved` along `axis` the body at `feet` goes and is still held up: all of it, or as
+    // near the edge as halving finds, never off it.
+    private static float Held(Streamer streamer, Vector3 feet, int axis, float moved)
+    {
+        if (moved == 0f || Supported(streamer, Along(feet, axis, moved)))
+        {
+            return moved;
+        }
+
+        float held = 0f, fell = moved;
+        for (int halving = 0; halving < 10; halving++)
+        {
+            float half = (held + fell) * 0.5f;
+            (held, fell) = Supported(streamer, Along(feet, axis, half)) ? (half, fell) : (held, half);
+        }
+
+        return held;
+    }
+
+    // Whether a solid block is under the body at `feet`, within a ledge's height below it, and under
+    // more of it than a grip: a block it only grazes, across or along, is one moving down passes, so
+    // at a block's corner, where halving brings it to a graze both ways, it would fall.
+    private static bool Supported(Streamer streamer, Vector3 feet)
+    {
+        float lowX = feet.X - HalfWidth, highX = feet.X + HalfWidth;
+        float lowZ = feet.Z - HalfWidth, highZ = feet.Z + HalfWidth;
+        for (int x = (int)MathF.Floor(lowX); x <= (int)MathF.Floor(highX); x++)
+        {
+            if (x + 1f <= lowX + Grip || x >= highX - Grip)
+            {
+                continue;
+            }
+
+            for (int z = (int)MathF.Floor(lowZ); z <= (int)MathF.Floor(highZ); z++)
+            {
+                if (z + 1f <= lowZ + Grip || z >= highZ - Grip)
+                {
+                    continue;
+                }
+
+                for (int y = (int)MathF.Floor(feet.Y - Ledge); y <= (int)MathF.Floor(feet.Y - (2f * Skin)); y++)
+                {
+                    if (Blocks.Of(streamer.BlockAt(x, y, z)).Solid)
+                    {
+                        return true;
+                    }
+                }
+            }
+        }
+
+        return false;
+    }
+
+    private static Vector3 Along(Vector3 feet, int axis, float by)
+    {
+        feet[axis] += by;
+        return feet;
     }
 
     // How far the body at `feet` goes along `axis` of the `wanted`: as far as it wants, or to a skin's

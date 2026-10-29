@@ -37,10 +37,11 @@ public sealed class Game : IPlugin
         s_under = null;
         Sea.Clear();
         Players.Add(schedule);
+        Sky.Add(schedule);
 
         schedule.AddFlow("World", async flow =>
         {
-            world.SetClearColor(Sky.X, Sky.Y, Sky.Z);
+            world.SetClearColor(SkyColor.X, SkyColor.Y, SkyColor.Z);
             Physics3D physics = world.Services.Get<Physics3D>();
             BlockAtlas atlas = await BlockAtlas.Build(world, flow);
             var terrain = new Terrain(Seed);
@@ -48,6 +49,7 @@ public sealed class Game : IPlugin
             var streamer = new Streamer(world, atlas, terrain, physics);
             Streamer = streamer;
             Hands.Start(world);
+            Sky.Start(world);
 
             float seen = 0f;
             while (true)
@@ -57,6 +59,7 @@ public sealed class Game : IPlugin
                 {
                     seen = View(world, seen);
                     Air(world, streamer);
+                    Sky.Step(world);
                 }
 
                 Hands.Step(world, streamer);
@@ -121,10 +124,10 @@ public sealed class Game : IPlugin
     }
 
     /// <summary>The sky's color, sRGB, which the world fades into before the edge of what is drawn.</summary>
-    public static readonly Vector4 Sky = new(0.6f, 0.76f, 0.98f, 1f);
+    public static readonly Vector4 SkyColor = new(0.6f, 0.76f, 0.98f, 1f);
 
     /// <summary>The color of water seen from in it, sRGB.</summary>
-    public static readonly Vector4 Water = new(0.08f, 0.22f, 0.5f, 1f);
+    public static readonly Vector4 WaterColor = new(0.08f, 0.22f, 0.5f, 1f);
 
     // How far the eye sees in water before all of it is water's color.
     private const float WaterSight = 14f;
@@ -160,10 +163,10 @@ public sealed class Game : IPlugin
             && (eye.Y - y < Mesher.WaterTop || streamer.BlockAt(x, y + 1, z) == Block.Water);
 
         float edge = (streamer.ViewDistance * Column.Size) - 4f;
-        world.SetFog(Players.Camera, under ? CameraFog.Linear(Water, 0.5f, WaterSight) : CameraFog.Linear(Sky, edge * 0.6f, edge));
+        world.SetFog(Players.Camera, under ? CameraFog.Linear(WaterColor, 0.5f, WaterSight) : CameraFog.Linear(SkyColor, edge * 0.6f, edge));
         if (under != s_under)
         {
-            Vector4 sky = under ? Water : Sky;
+            Vector4 sky = under ? WaterColor : SkyColor;
             world.SetClearColor(sky.X, sky.Y, sky.Z);
             s_under = under;
         }

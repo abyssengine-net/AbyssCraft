@@ -51,7 +51,8 @@
         "DirectionalLight": {
           "illuminance": 2000,
           "shadow_maps_enabled": 1
-        }
+        },
+        "Sun": {}
       }
     }
   ]
