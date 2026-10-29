@@ -1,4 +1,5 @@
 using Abyss.Core;
+using Abyss.Physics3D;
 
 namespace AbyssCraft;
 
@@ -104,10 +105,54 @@ public sealed class MeshBuilder
     }
 }
 
+/// <summary>A collider's mesh as it is gathered: corners and triangles, nothing to draw it with.</summary>
+public sealed class ShapeBuilder
+{
+    private readonly List<float> _positions = [];
+    private readonly List<uint> _indices = [];
+
+    /// <summary>Quads gathered.</summary>
+    public int Quads => _indices.Count / 6;
+
+    /// <summary>What it gathered, as the engine takes a mesh.</summary>
+    public MeshData Data => new()
+    {
+        Positions = System.Runtime.InteropServices.CollectionsMarshal.AsSpan(_positions),
+        Indices = System.Runtime.InteropServices.CollectionsMarshal.AsSpan(_indices),
+    };
+
+    /// <summary>
+    /// A rectangle of four corners going round it, turned so it faces along (nx, ny, nz): the physics
+    /// engine meets a triangle from its front alone.
+    /// </summary>
+    public void Quad(ReadOnlySpan<float> corners, int nx, int ny, int nz)
+    {
+        float ax = corners[3] - corners[0], ay = corners[4] - corners[1], az = corners[5] - corners[2];
+        float bx = corners[6] - corners[0], by = corners[7] - corners[1], bz = corners[8] - corners[2];
+        float facing = (((ay * bz) - (az * by)) * nx) + (((az * bx) - (ax * bz)) * ny) + (((ax * by) - (ay * bx)) * nz);
+        uint first = (uint)(_positions.Count / 3);
+        for (int i = 0; i < 12; i++)
+        {
+            _positions.Add(corners[i]);
+        }
+
+        if (facing >= 0f)
+        {
+            _indices.AddRange([first, first + 1, first + 2, first, first + 2, first + 3]);
+        }
+        else
+        {
+            _indices.AddRange([first, first + 2, first + 1, first, first + 3, first + 2]);
+        }
+    }
+}
+
 /// <summary>A section's meshes, one a layer, or none where the layer has nothing in the section.</summary>
 /// <param name="Section">Which section, from 0 at the bottom.</param>
 /// <param name="Layers">Its solid, cut-out and water meshes, by <see cref="BlockLayer"/>.</param>
-public sealed record SectionMeshes(int Section, MeshBuilder?[] Layers);
+/// <param name="Collision">The faces a player stands on and walks into, merged; none where it has none.</param>
+/// <param name="Shape">Its collision mesh as the physics engine takes it, worked out where it was meshed.</param>
+public sealed record SectionMeshes(int Section, MeshBuilder?[] Layers, ShapeBuilder? Collision, MeshShape3D? Shape);
 
 /// <summary>
 /// Makes a column's meshes: for every block, the faces that show — beside air, water, glass or
@@ -152,7 +197,7 @@ public static class Mesher
         var layers = new MeshBuilder?[3];
         if (around.Middle.Filled[section] == 0)
         {
-            return new SectionMeshes(section, layers);
+            return new SectionMeshes(section, layers, null, null);
         }
 
         Span<float> corners = stackalloc float[12];
@@ -215,7 +260,8 @@ public static class Mesher
             }
         }
 
-        return new SectionMeshes(section, layers);
+        ShapeBuilder? collision = Collision(around, section);
+        return new SectionMeshes(section, layers, collision, collision is null ? null : MeshShape3D.Prepare(collision.Data));
     }
 
     // A face's corners: from its base, across, then up, then back; the tops of water lowered.
@@ -263,6 +309,128 @@ public static class Mesher
     }
 
     private static bool Fills(Block block) => Blocks.Of(block).Opaque;
+
+    /// <summary>
+    /// A section's collision mesh: every face of a solid block toward one that is not — air, water, a
+    /// plant — merged, plane by plane, into the fewest rectangles (greedy meshing). Nothing is drawn
+    /// with it, so textures and shading do not keep faces apart: a flat floor of 16 by 16 is one quad.
+    /// </summary>
+    public static ShapeBuilder? Collision(Neighborhood around, int section)
+    {
+        if (around.Middle.Filled[section] == 0)
+        {
+            return null;
+        }
+
+        var into = new ShapeBuilder();
+        Span<bool> mask = stackalloc bool[Column.Size * Column.Size];
+        Span<float> corners = stackalloc float[12];
+        int bottom = section * Column.SectionHeight;
+
+        // Each axis the faces look along, each way, each plane of blocks across it.
+        for (int axis = 0; axis < 3; axis++)
+        {
+            int u = (axis + 1) % 3, v = (axis + 2) % 3;
+            for (int sign = -1; sign <= 1; sign += 2)
+            {
+                for (int layer = 0; layer < Column.Size; layer++)
+                {
+                    mask.Clear();
+                    bool any = false;
+                    for (int b = 0; b < Column.Size; b++)
+                    {
+                        for (int a = 0; a < Column.Size; a++)
+                        {
+                            Span<int> at = [0, 0, 0];
+                            at[axis] = layer;
+                            at[u] = a;
+                            at[v] = b;
+                            int y = bottom + at[1];
+                            if (!Solid(around.Middle[at[0], y, at[2]]))
+                            {
+                                continue;
+                            }
+
+                            at[axis] += sign;
+                            if (!Solid(around.At(at[0], bottom + at[1], at[2])))
+                            {
+                                mask[(b * Column.Size) + a] = true;
+                                any = true;
+                            }
+                        }
+                    }
+
+                    if (any)
+                    {
+                        Merge(into, mask, axis, u, v, layer + (sign > 0 ? 1 : 0), sign, corners);
+                    }
+                }
+            }
+        }
+
+        return into.Quads == 0 ? null : into;
+    }
+
+    // The faces of one plane, marked in `mask` by (a along u, b along v), as rectangles: each grown
+    // along u as far as it goes, then along v while every face under it is marked.
+    private static void Merge(ShapeBuilder into, Span<bool> mask, int axis, int u, int v, int plane, int sign, Span<float> corners)
+    {
+        for (int b = 0; b < Column.Size; b++)
+        {
+            for (int a = 0; a < Column.Size;)
+            {
+                if (!mask[(b * Column.Size) + a])
+                {
+                    a++;
+                    continue;
+                }
+
+                int width = 1;
+                while (a + width < Column.Size && mask[(b * Column.Size) + a + width])
+                {
+                    width++;
+                }
+
+                int height = 1;
+                while (b + height < Column.Size && Row(mask, a, width, b + height))
+                {
+                    height++;
+                }
+
+                for (int row = b; row < b + height; row++)
+                {
+                    mask.Slice((row * Column.Size) + a, width).Clear();
+                }
+
+                ReadOnlySpan<(int A, int B)> round = [(a, b), (a + width, b), (a + width, b + height), (a, b + height)];
+                for (int i = 0; i < 4; i++)
+                {
+                    Span<float> corner = corners.Slice(i * 3, 3);
+                    corner[axis] = plane;
+                    corner[u] = round[i].A;
+                    corner[v] = round[i].B;
+                }
+
+                into.Quad(corners, axis == 0 ? sign : 0, axis == 1 ? sign : 0, axis == 2 ? sign : 0);
+                a += width;
+            }
+        }
+    }
+
+    private static bool Row(Span<bool> mask, int a, int width, int b)
+    {
+        foreach (bool marked in mask.Slice((b * Column.Size) + a, width))
+        {
+            if (!marked)
+            {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    private static bool Solid(Block block) => Blocks.Of(block).Solid;
 
     // A plant: two planes crossing on the block's diagonals, lit from above, seen from both sides.
     private static void Cross(MeshBuilder into, TileRect rect, int x, int y, int z, Span<float> corners, Span<float> uvs, Span<float> shades)

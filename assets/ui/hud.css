@@ -1,0 +1,6 @@
+/* What the player sees over the world while playing. The document keeps where each element is,
+   and this what it looks like. */
+
+.crosshair-bar {
+    background-color: #ffffffd0;
+}

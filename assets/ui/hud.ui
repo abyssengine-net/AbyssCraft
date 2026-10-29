@@ -1,0 +1,98 @@
+{
+  "abyssScene": 9,
+  "ui": {
+    "class": "Hud"
+  },
+  "assets": [],
+  "entities": [
+    {
+      "id": 61900000000001,
+      "name": "Hud",
+      "components": {
+        "Node": {
+          "width": {
+            "Percent": 100.0
+          },
+          "height": {
+            "Percent": 100.0
+          },
+          "justify_content": "Center",
+          "align_items": "Center"
+        },
+        "UiStyleSheets": {
+          "sheets": [
+            {
+              "css": "ui/hud.css",
+              "guid": "08db9c4648bb4f20b6addc73924841cb"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": 61900000000002,
+      "name": "Crosshair",
+      "parent": 0,
+      "components": {
+        "Node": {
+          "width": {
+            "Px": 18.0
+          },
+          "height": {
+            "Px": 18.0
+          }
+        }
+      }
+    },
+    {
+      "id": 61900000000003,
+      "name": "Across",
+      "parent": 1,
+      "components": {
+        "Node": {
+          "position_type": "Absolute",
+          "left": {
+            "Px": 0.0
+          },
+          "top": {
+            "Px": 8.0
+          },
+          "width": {
+            "Px": 18.0
+          },
+          "height": {
+            "Px": 2.0
+          }
+        },
+        "UiClasses": {
+          "0": "crosshair-bar"
+        }
+      }
+    },
+    {
+      "id": 61900000000004,
+      "name": "Down",
+      "parent": 1,
+      "components": {
+        "Node": {
+          "position_type": "Absolute",
+          "left": {
+            "Px": 8.0
+          },
+          "top": {
+            "Px": 0.0
+          },
+          "width": {
+            "Px": 2.0
+          },
+          "height": {
+            "Px": 18.0
+          }
+        },
+        "UiClasses": {
+          "0": "crosshair-bar"
+        }
+      }
+    }
+  ]
+}

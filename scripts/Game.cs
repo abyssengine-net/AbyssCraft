@@ -1,4 +1,6 @@
+using System.Numerics;
 using Abyss.Core;
+using Abyss.Physics3D;
 using AbyssCraft;
 
 [assembly: AbyssPlugin<Game>]
@@ -6,13 +8,16 @@ using AbyssCraft;
 namespace AbyssCraft;
 
 /// <summary>
-/// The game's start: the sky, the block atlas, and the world streamed round the camera; the cursor
-/// locked to look while the game is clicked, and let go with Pause.
+/// The game's start: the sky, the block atlas, the world streamed round the player and the hands;
+/// the cursor locked to look while the game is clicked, and let go with Pause.
 /// </summary>
 public sealed class Game : IPlugin
 {
-    /// <summary>The world milestone 1 shows, until a new world can be named and seeded.</summary>
+    /// <summary>The world played, until a new world can be named and seeded.</summary>
     public const int Seed = 20261029;
+
+    /// <summary>The camera's field of view, in degrees from the top of the view to the bottom.</summary>
+    public const float FieldOfView = 70f;
 
     private static World s_world = null!;
 
@@ -24,18 +29,49 @@ public sealed class Game : IPlugin
     {
         World world = schedule.World;
         s_world = world;
-        Flying.Add(schedule);
+        Players.Add(schedule);
 
         schedule.AddFlow("World", async flow =>
         {
             world.SetClearColor(0.55f, 0.74f, 0.96f);
+            Physics3D physics = world.Services.Get<Physics3D>();
             BlockAtlas atlas = await BlockAtlas.Build(world, flow);
-            var streamer = new Streamer(world, atlas, new Terrain(Seed));
+            var terrain = new Terrain(Seed);
+            Players.Spawn = Land(terrain);
+            var streamer = new Streamer(world, atlas, terrain, physics);
             Streamer = streamer;
+            Hands.Start(world);
+
+            float seen = 0f;
             while (true)
             {
-                streamer.Step(Flying.Position.X, Flying.Position.Z);
+                streamer.Step(Players.Feet.X, Players.Feet.Z);
+                if (Players.Camera != 0)
+                {
+                    seen = View(world, seen);
+                }
+
+                Hands.Step(world, streamer);
                 await flow.NextFrame();
+            }
+        });
+
+        // How the game keeps up, said every three seconds: what the debug screen will show.
+        schedule.AddFlow("Frame rate", async flow =>
+        {
+            int frames = 0;
+            float time = 0f;
+            float slowest = 0f;
+            while (true)
+            {
+                await flow.NextFrame();
+                float frame = world.Time.UnscaledDeltaTime;
+                (frames, time, slowest) = (frames + 1, time + frame, MathF.Max(slowest, frame));
+                if (time >= 3f)
+                {
+                    Log.Info($"{frames / time:F1} frames a second, the slowest {slowest * 1000f:F1} ms; {Streamer?.Sections ?? 0} sections, {world.VisibleCount()} drawn");
+                    (frames, time, slowest) = (0, 0f, 0f);
+                }
             }
         });
 
@@ -50,7 +86,7 @@ public sealed class Game : IPlugin
 
                 // Looking while the cursor is locked, which takes a frame or two to happen, and which
                 // the editor undoes with Escape too, the cursor shown again then.
-                Flying.Looking = cursor.IsLocked;
+                Players.Looking = cursor.IsLocked;
                 locking = Math.Max(0, locking - 1);
                 if (!cursor.IsLocked)
                 {
@@ -73,5 +109,53 @@ public sealed class Game : IPlugin
                 }
             }
         });
+    }
+
+    /// <summary>How much wider the view is at a sprint: the genre's 15 percent.</summary>
+    public const float SprintWidening = 0.15f;
+
+    // The camera's field of view, eased toward its width at the speed the player goes, wider sprinting:
+    // what it was last told, and what it is told now.
+    private static float View(World world, float was)
+    {
+        float wanted = FieldOfView * (1f + (SprintWidening * Players.Sprinting));
+        float now = was == 0f ? wanted : was + ((wanted - was) * (1f - MathF.Exp(-12f * world.Time.UnscaledDeltaTime)));
+        if (MathF.Abs(now - was) > 0.01f)
+        {
+            world.SetProjection(Players.Camera, SceneProjection.Perspective(now, 0.05f, 1000f));
+        }
+
+        return now;
+    }
+
+    // The nearest dry land to the middle of the world, found outward in rings: where the player starts.
+    private static Vector3 Land(Terrain terrain)
+    {
+        for (int ring = 0; ring <= 512; ring += 4)
+        {
+            for (int x = -ring; x <= ring; x += 4)
+            {
+                foreach (int z in new[] { -ring, ring })
+                {
+                    if (terrain.HeightAt(x, z) > Terrain.SeaLevel)
+                    {
+                        return new Vector3(x + 0.5f, terrain.HeightAt(x, z) + 1f, z + 0.5f);
+                    }
+                }
+            }
+
+            for (int z = -ring + 4; z < ring; z += 4)
+            {
+                foreach (int x in new[] { -ring, ring })
+                {
+                    if (terrain.HeightAt(x, z) > Terrain.SeaLevel)
+                    {
+                        return new Vector3(x + 0.5f, terrain.HeightAt(x, z) + 1f, z + 0.5f);
+                    }
+                }
+            }
+        }
+
+        return new Vector3(0.5f, terrain.HeightAt(0, 0) + 1f, 0.5f);
     }
 }

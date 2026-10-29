@@ -1,0 +1,317 @@
+using System.Numerics;
+using System.Runtime.InteropServices;
+using Abyss.Core;
+
+namespace AbyssCraft;
+
+/// <summary>
+/// The player's body: a box 0.6 m wide and 1.8 m tall, its origin at its feet, moved against the
+/// blocks themselves each fixed step — up and down first, then across, then along, each stopped at
+/// the nearest face in its way, as the genre moves its player. Blocks have no seams, so nothing is
+/// caught on: a floor is flat and an edge is exact. Drawn between its last two steps, so it moves
+/// smoothly at any frame rate.
+/// </summary>
+[AbyssComponent]
+[StructLayout(LayoutKind.Sequential)]
+public partial struct Player
+{
+    /// <summary>Meters a second, walking.</summary>
+    [Tooltip("Meters a second, walking.")]
+    public float WalkSpeed = 4.3f;
+
+    /// <summary>Meters a second with Sprint held.</summary>
+    [Tooltip("Meters a second with Sprint held.")]
+    public float SprintSpeed = 5.6f;
+
+    /// <summary>Meters a second up at a jump: 8.9 clears a block and a quarter at the game's gravity.</summary>
+    [Tooltip("Meters a second up at a jump: 8.9 clears a block and a quarter at the game's gravity.")]
+    public float JumpSpeed = 8.9f;
+
+    /// <summary>Meters a second faster each second it falls: 32, the genre's.</summary>
+    [Tooltip("Meters a second faster each second it falls: 32, the genre's.")]
+    public float Gravity = 32f;
+
+    /// <summary>The fastest it falls, in meters a second.</summary>
+    [Tooltip("The fastest it falls, in meters a second.")]
+    public float FastestFall = 78f;
+
+    /// <summary>Where its feet are after the last step.</summary>
+    [HideInInspector]
+    public Vector3 Current;
+
+    /// <summary>Where its feet were after the step before: drawn between the two.</summary>
+    [HideInInspector]
+    public Vector3 Previous;
+
+    /// <summary>How fast it goes, in meters a second.</summary>
+    [HideInInspector]
+    public Vector3 Velocity;
+
+    /// <summary>Whether it stood on a block after the last step.</summary>
+    [HideInInspector]
+    public bool OnGround;
+
+    /// <summary>Whether it has been put at the spawn, the ground there made.</summary>
+    [HideInInspector]
+    public bool Placed;
+}
+
+/// <summary>The camera the player sees through, a child of its body at eye height, turned by the mouse.</summary>
+[AbyssComponent]
+[StructLayout(LayoutKind.Sequential)]
+public partial struct PlayerEyes
+{
+    /// <summary>Degrees turned for each pixel the mouse moves.</summary>
+    [Tooltip("Degrees turned for each pixel the mouse moves.")]
+    public float Sensitivity = 0.12f;
+
+    /// <summary>Which way it faces round, in degrees.</summary>
+    [HideInInspector]
+    public float Yaw;
+
+    /// <summary>How far up it looks, in degrees, -89 to 89.</summary>
+    [HideInInspector]
+    public float Pitch;
+}
+
+/// <summary>Moves the player by its input against the blocks, and says where it is and where it looks.</summary>
+public static class Players
+{
+    /// <summary>How high the eyes are above the feet: the camera's height in its body.</summary>
+    public const float EyeHeight = 1.62f;
+
+    /// <summary>Half the body's width, each way from its middle.</summary>
+    public const float HalfWidth = 0.3f;
+
+    /// <summary>The body's height.</summary>
+    public const float Height = 1.8f;
+
+    // How far from a face the body stops: what keeps it from counting as inside the block it rests on.
+    private const float Skin = 1e-4f;
+
+    private static bool s_jump;
+
+    /// <summary>Where the player is put as the world starts: a column of dry land near the middle.</summary>
+    public static Vector3 Spawn { get; set; } = new(0.5f, 120f, 0.5f);
+
+    /// <summary>Where the feet are after the last step, the spawn until the player is put there.</summary>
+    public static Vector3 Feet { get; private set; } = new(0.5f, 120f, 0.5f);
+
+    /// <summary>Where the eyes are, as drawn this frame.</summary>
+    public static Vector3 Eye { get; private set; } = new(0.5f, 120f + EyeHeight, 0.5f);
+
+    /// <summary>Which way the eyes look, of length 1.</summary>
+    public static Vector3 Facing { get; private set; } = -Vector3.UnitZ;
+
+    /// <summary>The camera's entity, once a system has seen it.</summary>
+    public static ulong Camera { get; private set; }
+
+    /// <summary>Whether the mouse looks, its cursor locked in the window.</summary>
+    public static bool Looking { get; set; }
+
+    /// <summary>How far between walking and sprinting the player goes, 0 to 1: what widens the view as it sprints.</summary>
+    public static float Sprinting { get; private set; }
+
+    /// <summary>Adds the systems that turn the eyes, walk the body and draw it between its steps.</summary>
+    public static void Add(Schedule schedule)
+    {
+        World world = schedule.World;
+        ComponentType<Transform> transform = world.Transform();
+        ComponentType<PlayerEyes> eyes = world.Component<PlayerEyes>();
+        ComponentType<Player> player = world.Component<Player>();
+
+        schedule.Add("Look", [transform.Write(), eyes.Write()], context =>
+        {
+            Vector2 look = Looking ? context.Input.Vector(Actions.Player.Look) : Vector2.Zero;
+
+            // A press is a frame's, and a frame may have no step: held until a step takes it.
+            s_jump |= context.Input.Pressed(Actions.Player.Jump);
+            foreach (Chunk chunk in context.Chunks)
+            {
+                Span<Transform> transforms = chunk.GetSpan<Transform>(0);
+                Span<PlayerEyes> heads = chunk.GetSpan<PlayerEyes>(1);
+                for (int i = 0; i < transforms.Length; i++)
+                {
+                    ref PlayerEyes head = ref heads[i];
+                    head.Yaw -= look.X * head.Sensitivity;
+                    head.Pitch = Math.Clamp(head.Pitch + (look.Y * head.Sensitivity), -89f, 89f);
+                    Quaternion turned = Quaternion.CreateFromYawPitchRoll(head.Yaw * (MathF.PI / 180f), head.Pitch * (MathF.PI / 180f), 0f);
+                    (transforms[i].RotationX, transforms[i].RotationY, transforms[i].RotationZ, transforms[i].RotationW) = (turned.X, turned.Y, turned.Z, turned.W);
+                    Facing = Vector3.Transform(-Vector3.UnitZ, turned);
+                    Camera = chunk.Entities[i];
+                }
+            }
+        });
+
+        // Drawn between where the last two steps put it, as far between as the clock is past the last.
+        schedule.Add("Draw player", [transform.Write(), player.Read()], context =>
+        {
+            float between = Math.Clamp(world.Time.FixedOverstep, 0f, 1f);
+            foreach (Chunk chunk in context.Chunks)
+            {
+                Span<Transform> transforms = chunk.GetSpan<Transform>(0);
+                ReadOnlySpan<Player> players = chunk.GetReadOnlySpan<Player>(1);
+                for (int i = 0; i < transforms.Length; i++)
+                {
+                    Vector3 drawn = players[i].Placed ? Vector3.Lerp(players[i].Previous, players[i].Current, between) : Spawn;
+                    (transforms[i].TranslationX, transforms[i].TranslationY, transforms[i].TranslationZ) = (drawn.X, drawn.Y, drawn.Z);
+                    Eye = drawn + new Vector3(0f, EyeHeight, 0f);
+                }
+            }
+        });
+
+        schedule.Fixed.Add("Walk", [player.Write()], context =>
+        {
+            Streamer? streamer = Game.Streamer;
+            Vector2 move = context.Input.Vector(Actions.Player.Move);
+            bool sprinting = context.Input.Held(Actions.Player.Sprint);
+
+            // Held, it jumps again each time it lands, as the genre does.
+            bool jump = s_jump || context.Input.Held(Actions.Player.Jump);
+            s_jump = false;
+            float yaw = Facing.X == 0f && Facing.Z == 0f ? 0f : MathF.Atan2(-Facing.X, -Facing.Z);
+            var forward = new Vector3(-MathF.Sin(yaw), 0f, -MathF.Cos(yaw));
+            var right = new Vector3(MathF.Cos(yaw), 0f, -MathF.Sin(yaw));
+            float step = context.DeltaTime;
+
+            foreach (Chunk chunk in context.Chunks)
+            {
+                Span<Player> players = chunk.GetSpan<Player>(0);
+                for (int i = 0; i < players.Length; i++)
+                {
+                    ref Player who = ref players[i];
+
+                    // Held still until the blocks it stands among are made: at the start, and wherever
+                    // it gets ahead of the world being made.
+                    Vector3 at = who.Placed ? who.Current : Spawn;
+                    if (streamer is null || !streamer.Made(at.X, at.Z))
+                    {
+                        who.Previous = who.Current;
+                        continue;
+                    }
+
+                    if (!who.Placed)
+                    {
+                        int ground = streamer.TopAt((int)MathF.Floor(Spawn.X), (int)MathF.Floor(Spawn.Z));
+                        who.Current = new Vector3(Spawn.X, ground + 1f, Spawn.Z);
+                        (who.Previous, who.Velocity, who.Placed) = (who.Current, Vector3.Zero, true);
+                    }
+
+                    Vector3 wish = (forward * move.Y) + (right * move.X);
+                    if (wish.LengthSquared() > 1f)
+                    {
+                        wish = Vector3.Normalize(wish);
+                    }
+
+                    float speed = sprinting ? who.SprintSpeed : who.WalkSpeed;
+                    who.Velocity.X = wish.X * speed;
+                    who.Velocity.Z = wish.Z * speed;
+                    who.Velocity.Y = jump && who.OnGround ? who.JumpSpeed : MathF.Max(who.Velocity.Y - (who.Gravity * step), -who.FastestFall);
+                    Sprinting = who.SprintSpeed > who.WalkSpeed
+                        ? Math.Clamp((new Vector2(who.Velocity.X, who.Velocity.Z).Length() - who.WalkSpeed) / (who.SprintSpeed - who.WalkSpeed), 0f, 1f)
+                        : 0f;
+
+                    who.Previous = who.Current;
+                    Move(streamer, ref who, who.Velocity * step);
+                    Feet = who.Current;
+                }
+            }
+        });
+    }
+
+    /// <summary>Whether the block at (x, y, z) overlaps the player's body.</summary>
+    public static bool Overlaps(int x, int y, int z)
+    {
+        Vector3 feet = Feet;
+        return x + 1 > feet.X - HalfWidth && x < feet.X + HalfWidth
+            && y + 1 > feet.Y && y < feet.Y + Height
+            && z + 1 > feet.Z - HalfWidth && z < feet.Z + HalfWidth;
+    }
+
+    // The body moved by `by`, up and down first, then across, then along, each axis stopped at the
+    // nearest face of a solid block in its way; stopped going down, it stands; stopped any way, it
+    // goes that way no more.
+    private static void Move(Streamer streamer, ref Player who, Vector3 by)
+    {
+        Vector3 at = who.Current;
+        float down = Clamp(streamer, at, 1, by.Y);
+        at.Y += down;
+        who.OnGround = by.Y < 0f && down > by.Y;
+        if (down != by.Y)
+        {
+            who.Velocity.Y = 0f;
+        }
+
+        float across = Clamp(streamer, at, 0, by.X);
+        at.X += across;
+        if (across != by.X)
+        {
+            who.Velocity.X = 0f;
+        }
+
+        float along = Clamp(streamer, at, 2, by.Z);
+        at.Z += along;
+        if (along != by.Z)
+        {
+            who.Velocity.Z = 0f;
+        }
+
+        who.Current = at;
+    }
+
+    // How far the body at `feet` goes along `axis` of the `wanted`: as far as it wants, or to a skin's
+    // width from the nearest solid block's face in its way, across the blocks it would pass through.
+    private static float Clamp(Streamer streamer, Vector3 feet, int axis, float wanted)
+    {
+        if (wanted == 0f)
+        {
+            return 0f;
+        }
+
+        Vector3 low = new(feet.X - HalfWidth, feet.Y, feet.Z - HalfWidth);
+        Vector3 high = new(feet.X + HalfWidth, feet.Y + Height, feet.Z + HalfWidth);
+        Vector3 from = low, to = high;
+        from[axis] = MathF.Min(low[axis], low[axis] + wanted);
+        to[axis] = MathF.Max(high[axis], high[axis] + wanted);
+
+        float allowed = wanted;
+        for (int x = (int)MathF.Floor(from.X); x <= (int)MathF.Floor(to.X - Skin); x++)
+        {
+            for (int y = (int)MathF.Floor(from.Y); y <= (int)MathF.Floor(to.Y - Skin); y++)
+            {
+                for (int z = (int)MathF.Floor(from.Z); z <= (int)MathF.Floor(to.Z - Skin); z++)
+                {
+                    if (!Blocks.Of(streamer.BlockAt(x, y, z)).Solid)
+                    {
+                        continue;
+                    }
+
+                    // A block beside the body across the other two axes, not only touching it, stops it.
+                    Vector3 block = new(x, y, z);
+                    bool beside = true;
+                    for (int other = 0; other < 3; other++)
+                    {
+                        beside &= other == axis || (block[other] + 1f > low[other] + Skin && block[other] < high[other] - Skin);
+                    }
+
+                    if (!beside)
+                    {
+                        continue;
+                    }
+
+                    if (wanted > 0f && block[axis] >= high[axis] - Skin)
+                    {
+                        allowed = MathF.Min(allowed, block[axis] - high[axis] - Skin);
+                    }
+                    else if (wanted < 0f && block[axis] + 1f <= low[axis] + Skin)
+                    {
+                        allowed = MathF.Max(allowed, block[axis] + 1f - low[axis] + Skin);
+                    }
+                }
+            }
+        }
+
+        // Already against the face, it does not go back the other way.
+        return wanted > 0f ? MathF.Max(allowed, 0f) : MathF.Min(allowed, 0f);
+    }
+}

@@ -3,17 +3,34 @@
   "assets": [],
   "entities": [
     {
-      "id": 175867709211908,
-      "name": "Main Camera",
+      "id": 214508870233149,
+      "name": "Player",
       "transform": {
         "translation.y": 120
       },
       "components": {
+        "Player": {}
+      }
+    },
+    {
+      "id": 175867709211908,
+      "name": "Main Camera",
+      "parent": 0,
+      "transform": {
+        "translation.y": 1.62
+      },
+      "components": {
         "Camera3d": {},
         "AudioListener": {},
-        "FlyCamera": {},
+        "PlayerEyes": {},
         "AmbientLight": {
           "brightness": 700
+        },
+        "UiDocument": {
+          "document": {
+            "ui": "ui/hud.ui",
+            "guid": "69846a96ca08436a9f652cf4978f5bde"
+          }
         }
       }
     },
