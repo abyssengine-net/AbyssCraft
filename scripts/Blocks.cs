@@ -89,6 +89,18 @@ public static class Blocks
     /// <summary>What a block is.</summary>
     public static BlockKind Of(Block block) => Table[(int)block];
 
+    /// <summary>
+    /// What breaking a block gives, as the genre has it: grass its dirt, stone its cobbles, leaves,
+    /// tall grass, glass and ice nothing; and what nothing breaks, air, water and bedrock, nothing.
+    /// </summary>
+    public static Block DropOf(Block block) => block switch
+    {
+        Block.Grass or Block.SnowGrass => Block.Dirt,
+        Block.Stone => Block.Cobblestone,
+        Block.Air or Block.Water or Block.Bedrock or Block.Leaves or Block.TallGrass or Block.Glass or Block.Ice => Block.Air,
+        _ => block,
+    };
+
     /// <summary>Every texture the blocks name, each once.</summary>
     public static IEnumerable<ImageAddress> Textures =>
         Table.SelectMany(kind => new[] { kind.Top, kind.Side, kind.Bottom }).OfType<ImageAddress>().DistinctBy(texture => texture.Address);

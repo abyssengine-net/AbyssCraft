@@ -25,6 +25,9 @@ public sealed class Game : IPlugin
     /// <summary>The world being played: its blocks and what draws them, once it has started.</summary>
     public static Streamer? Streamer { get; private set; }
 
+    /// <summary>Every block's icon, as the hotbar and the inventory show them, once the world has started.</summary>
+    public static Icons? Icons { get; private set; }
+
     /// <inheritdoc/>
     public void Build(Schedule schedule)
     {
@@ -34,8 +37,10 @@ public sealed class Game : IPlugin
         // Built at every Play in the editor, which keeps the statics of the play before: what they hold
         // starts again here, as it does in a game on its own.
         Streamer = null;
+        Icons = null;
         s_under = null;
         Sea.Clear();
+        Inventory.Clear();
         Players.Add(schedule);
         Sky.Add(schedule);
 
@@ -44,6 +49,8 @@ public sealed class Game : IPlugin
             world.SetClearColor(SkyColor.X, SkyColor.Y, SkyColor.Z);
             Physics3D physics = world.Services.Get<Physics3D>();
             BlockAtlas atlas = await BlockAtlas.Build(world, flow);
+            Icons icons = Icons.Build(world, atlas);
+            Icons = icons;
             var terrain = new Terrain(Seed);
             Players.Spawn = Land(terrain);
             var streamer = new Streamer(world, atlas, terrain, physics);
@@ -63,6 +70,7 @@ public sealed class Game : IPlugin
                 }
 
                 Hands.Step(world, streamer);
+                world.Ui.Find<Hud>()?.Step(icons);
                 Sea.Step(streamer, world.Time.DeltaTime);
                 await flow.NextFrame();
             }
@@ -83,6 +91,40 @@ public sealed class Game : IPlugin
                 {
                     Log.Info($"{frames / time:F1} frames a second, the slowest {slowest * 1000f:F1} ms; {Streamer?.Sections ?? 0} sections, {world.VisibleCount()} drawn");
                     (frames, time, slowest) = (0, 0f, 0f);
+                }
+            }
+        });
+
+        // E opens the inventory over the world, holding the game and freeing the cursor; E or Escape
+        // closes it, what the pointer carried put back and the cursor held again to look.
+        schedule.AddFlow("Inventory", async flow =>
+        {
+            ulong open = 0;
+            while (true)
+            {
+                await flow.NextFrame();
+                PlayerInput input = s_world.Input;
+                if (open == 0)
+                {
+                    if (Icons is not null && input.Pressed(Actions.Player.Inventory))
+                    {
+                        open = s_world.Ui.Open<InventoryScreen>(modal: true);
+                        s_world.Cursor.Unlock();
+                        s_world.Cursor.Show();
+                    }
+
+                    continue;
+                }
+
+                InventoryScreen? screen = InventoryScreen.Current;
+                screen?.Step(Icons!);
+                if (screen?.CloseAsked == true || input.Pressed(Actions.UI.Close))
+                {
+                    s_world.Ui.Close(open);
+                    open = 0;
+                    Inventory.PutBack();
+                    s_world.Cursor.Lock();
+                    s_world.Cursor.Hide();
                 }
             }
         });

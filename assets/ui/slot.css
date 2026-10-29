@@ -1,0 +1,33 @@
+/* A slot of the hotbar or the inventory: a dark square, its block's icon in the middle, and how
+   many in its corner. */
+
+.slot {
+    width: 60px;
+    height: 60px;
+    justify-content: center;
+    align-items: center;
+    border-width: 3px;
+    border-color: #4a4a4a;
+    background-color: #161616b8;
+}
+
+.slot:hover {
+    background-color: #343434c8;
+}
+
+.slot.held {
+    border-color: #f4f4f4;
+}
+
+.icon {
+    width: 48px;
+    height: 48px;
+}
+
+.count {
+    position: absolute;
+    right: 4px;
+    bottom: 0px;
+    font-size: 19px;
+    color: #ffffff;
+}

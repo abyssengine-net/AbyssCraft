@@ -4,3 +4,14 @@
 .crosshair-bar {
     background-color: #ffffffd0;
 }
+
+/* The hotbar: nine slots in a row along the bottom, the one held lit. */
+.hotbar {
+    position: absolute;
+    left: 0px;
+    bottom: 14px;
+    width: 100%;
+    flex-direction: row;
+    justify-content: center;
+    column-gap: 4px;
+}

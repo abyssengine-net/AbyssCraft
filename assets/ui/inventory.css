@@ -1,0 +1,54 @@
+/* The inventory screen: the world dimmed behind a panel of 27 slots and the hotbar's nine below
+   them, and the stack the pointer carries drawn just off its tip, so it never covers what is
+   clicked. */
+
+.screen {
+    background-color: #00000080;
+}
+
+.panel {
+    flex-direction: column;
+    align-items: center;
+    row-gap: 10px;
+    padding: 18px;
+    border-width: 3px;
+    border-color: #6b6b6b;
+    background-color: #262626e8;
+}
+
+.title {
+    font-size: 26px;
+    color: #e8e8e8;
+    align-self: flex-start;
+}
+
+.grid {
+    width: 576px;
+    flex-direction: row;
+    flex-wrap: wrap;
+    row-gap: 4px;
+    column-gap: 4px;
+}
+
+.belt {
+    margin-top: 12px;
+}
+
+.carried {
+    position: absolute;
+    width: 48px;
+    height: 48px;
+}
+
+.carried-icon {
+    width: 48px;
+    height: 48px;
+}
+
+.carried-count {
+    position: absolute;
+    right: 0px;
+    bottom: -4px;
+    font-size: 19px;
+    color: #ffffff;
+}

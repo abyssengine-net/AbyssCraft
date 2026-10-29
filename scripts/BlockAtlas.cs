@@ -26,13 +26,15 @@ public sealed class BlockAtlas
     private const int MipLevels = 4;
 
     private readonly Dictionary<string, TileRect> _rects;
+    private readonly Dictionary<string, byte[]> _pixels;
 
-    private BlockAtlas(ImageId image, int width, int height, Dictionary<string, TileRect> rects, MaterialId solid, MaterialId cutout, MaterialId water)
+    private BlockAtlas(ImageId image, int width, int height, Dictionary<string, TileRect> rects, Dictionary<string, byte[]> pixels, MaterialId solid, MaterialId cutout, MaterialId water)
     {
         Image = image;
         Width = width;
         Height = height;
         _rects = rects;
+        _pixels = pixels;
         Solid = solid;
         Cutout = cutout;
         Water = water;
@@ -66,6 +68,9 @@ public sealed class BlockAtlas
 
     /// <summary>Where a block's texture is in the atlas.</summary>
     public TileRect Rect(ImageAddress? texture) => texture is null ? default : _rects[texture.Address];
+
+    /// <summary>A texture's pixels as it was read, 16 by 16, four bytes a pixel: what the icons are drawn from.</summary>
+    public ReadOnlySpan<byte> PixelsOf(ImageAddress texture) => _pixels[texture.Address];
 
     /// <summary>
     /// Reads every texture a block names (<see cref="Blocks.Textures"/>), composes the atlas, and
@@ -126,7 +131,7 @@ public sealed class BlockAtlas
         water.Reflectance = 0.4f;
 
         Log.Info($"block atlas: {tiles.Count} textures in {width} by {height}");
-        return new BlockAtlas(image, width, height, rects, world.CreateMaterial(solid), world.CreateMaterial(cutout), world.CreateMaterial(water));
+        return new BlockAtlas(image, width, height, rects, tiles.ToDictionary(tile => tile.Address, tile => tile.Rgba, StringComparer.Ordinal), world.CreateMaterial(solid), world.CreateMaterial(cutout), world.CreateMaterial(water));
     }
 
     /// <summary>A tile into the atlas at (left, top), its edge texels repeated out across its border.</summary>

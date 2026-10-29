@@ -1,0 +1,117 @@
+{
+  "abyssScene": 9,
+  "ui": {
+    "class": "InventoryScreen"
+  },
+  "assets": [],
+  "entities": [
+    {
+      "id": 71400000000001,
+      "name": "Screen",
+      "components": {
+        "Node": {
+          "width": {
+            "Percent": 100.0
+          },
+          "height": {
+            "Percent": 100.0
+          },
+          "justify_content": "Center",
+          "align_items": "Center"
+        },
+        "UiClasses": {
+          "0": "screen"
+        },
+        "UiStyleSheets": {
+          "sheets": [
+            {
+              "css": "ui/inventory.css",
+              "guid": "07befd762bba4d639a3a151f6f8aeaae"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": 71400000000002,
+      "name": "Panel",
+      "parent": 0,
+      "components": {
+        "Node": {},
+        "UiClasses": {
+          "0": "panel"
+        }
+      }
+    },
+    {
+      "id": 71400000000003,
+      "name": "Title",
+      "parent": 1,
+      "components": {
+        "Text": {
+          "0": "Inventory"
+        },
+        "UiClasses": {
+          "0": "title"
+        }
+      }
+    },
+    {
+      "id": 71400000000004,
+      "name": "Store",
+      "parent": 1,
+      "components": {
+        "Node": {},
+        "UiClasses": {
+          "0": "grid"
+        }
+      }
+    },
+    {
+      "id": 71400000000005,
+      "name": "Belt",
+      "parent": 1,
+      "components": {
+        "Node": {},
+        "UiClasses": {
+          "0": "grid belt"
+        }
+      }
+    },
+    {
+      "id": 71400000000006,
+      "name": "Carried",
+      "parent": 0,
+      "components": {
+        "Node": {},
+        "UiClasses": {
+          "0": "carried"
+        }
+      }
+    },
+    {
+      "id": 71400000000007,
+      "name": "Carried Icon",
+      "parent": 5,
+      "components": {
+        "Node": {},
+        "UiClasses": {
+          "0": "carried-icon"
+        }
+      }
+    },
+    {
+      "id": 71400000000008,
+      "name": "Carried Count",
+      "parent": 5,
+      "components": {
+        "Text": {
+          "0": ""
+        },
+        "UiClasses": {
+          "0": "carried-count"
+        }
+      }
+    }
+  ]
+}

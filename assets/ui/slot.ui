@@ -1,0 +1,52 @@
+{
+  "abyssScene": 9,
+  "ui": {
+    "class": "SlotView"
+  },
+  "assets": [],
+  "entities": [
+    {
+      "id": 71300000000001,
+      "name": "Slot",
+      "components": {
+        "Node": {},
+        "Button": {},
+        "UiClasses": {
+          "0": "slot"
+        },
+        "UiStyleSheets": {
+          "sheets": [
+            {
+              "css": "ui/slot.css",
+              "guid": "465e0c631a694fac92663ecaa0a45a84"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": 71300000000002,
+      "name": "Icon",
+      "parent": 0,
+      "components": {
+        "Node": {},
+        "UiClasses": {
+          "0": "icon"
+        }
+      }
+    },
+    {
+      "id": 71300000000003,
+      "name": "Count",
+      "parent": 0,
+      "components": {
+        "Text": {
+          "0": ""
+        },
+        "UiClasses": {
+          "0": "count"
+        }
+      }
+    }
+  ]
+}

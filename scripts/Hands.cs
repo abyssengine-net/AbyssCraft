@@ -15,14 +15,13 @@ public readonly record struct Target(int X, int Y, int Z, int Nx, int Ny, int Nz
 /// <summary>
 /// What the player's hands do: find the block looked at within reach, outline it, break it with
 /// Attack and place the block held against it with Use, again and again while the button is held,
-/// as the genre does. Until the inventory, 1 to 9 and the wheel pick what is held out of nine blocks.
+/// as the genre does. What is broken goes into the inventory and what is placed comes out of the
+/// hotbar slot held, which 1 to 9 and the wheel pick.
 /// </summary>
 public static class Hands
 {
     /// <summary>How far the hands reach, in meters from the eyes.</summary>
     public const float Reach = 5f;
-
-    private static readonly Block[] Held = [Block.Stone, Block.Dirt, Block.Grass, Block.Planks, Block.Log, Block.Cobblestone, Block.Glass, Block.Bricks, Block.Sand];
 
     /// <summary>Seconds between blocks placed while Use is held: the genre's four ticks.</summary>
     public const float PlaceEvery = 0.2f;
@@ -37,11 +36,8 @@ public static class Hands
     private static float s_breakWait;
     private static float s_placeWait;
 
-    /// <summary>Which of the nine is held.</summary>
-    public static int Selected { get; private set; }
-
-    /// <summary>The block held.</summary>
-    public static Block Holding => Held[Selected];
+    /// <summary>The block held, or air where the slot held is empty.</summary>
+    public static Block Holding => Inventory.Held.IsEmpty ? Block.Air : Inventory.Held.Block;
 
     /// <summary>The block looked at, or none.</summary>
     public static Target? Looked { get; private set; }
@@ -50,7 +46,7 @@ public static class Hands
     public static void Start(World world)
     {
         // As a game on its own starts, whatever the editor's last play left here.
-        (s_shown, s_breaking, s_placing, s_breakWait, s_placeWait, Selected, Looked) = (false, false, false, 0f, 0f, 0, null);
+        (s_shown, s_breaking, s_placing, s_breakWait, s_placeWait, Looked) = (false, false, false, 0f, 0f, null);
         MeshId edges = world.CreateMesh(Outline().Data);
         MaterialSpec dark = MaterialSpec.Colored(0.03f, 0.03f, 0.04f);
         dark.Unlit = 1;
@@ -110,57 +106,69 @@ public static class Hands
         s_placeWait = s_placing ? s_placeWait - elapsed : 0f;
     }
 
-    // Bedrock stays; a plant standing on what is broken goes with it, having nothing to stand on.
+    // Bedrock stays; a plant standing on what is broken goes with it, having nothing to stand on;
+    // and what each gives goes into the inventory.
     private static bool Break(Streamer streamer, Target at)
     {
-        if (streamer.BlockAt(at.X, at.Y, at.Z) == Block.Bedrock)
+        Block broken = streamer.BlockAt(at.X, at.Y, at.Z);
+        if (broken == Block.Bedrock)
         {
             return false;
         }
 
         streamer.SetBlock(at.X, at.Y, at.Z, Block.Air);
+        Inventory.Add(Blocks.DropOf(broken));
         Sea.Opened(at.X, at.Y, at.Z);
-        if (Blocks.Of(streamer.BlockAt(at.X, at.Y + 1, at.Z)).Shape == BlockShape.Cross)
+        Block above = streamer.BlockAt(at.X, at.Y + 1, at.Z);
+        if (Blocks.Of(above).Shape == BlockShape.Cross)
         {
             streamer.SetBlock(at.X, at.Y + 1, at.Z, Block.Air);
+            Inventory.Add(Blocks.DropOf(above));
         }
 
         return true;
     }
 
-    // Against the side looked at, into air, water or a plant, and never into the player.
+    // The block held, against the side looked at, into air, water or a plant, and never into the
+    // player; one fewer held for it.
     private static bool Place(Streamer streamer, Target at)
     {
+        if (Holding == Block.Air)
+        {
+            return false;
+        }
+
         (int x, int y, int z) = (at.X + at.Nx, at.Y + at.Ny, at.Z + at.Nz);
         BlockKind there = Blocks.Of(streamer.BlockAt(x, y, z));
         bool room = there.Id is Block.Air or Block.Water || there.Shape == BlockShape.Cross;
-        return room && !(Blocks.Of(Holding).Solid && Players.Overlaps(x, y, z)) && streamer.SetBlock(x, y, z, Holding);
+        if (!room || (Blocks.Of(Holding).Solid && Players.Overlaps(x, y, z)) || !streamer.SetBlock(x, y, z, Holding))
+        {
+            return false;
+        }
+
+        Inventory.TakeHeld();
+        return true;
     }
 
     // The digits pick a block, the wheel steps through them.
     private static void Choose(PlayerInput input)
     {
-        int was = Selected;
         var slots = new[] { Actions.Player.Slot1, Actions.Player.Slot2, Actions.Player.Slot3, Actions.Player.Slot4, Actions.Player.Slot5, Actions.Player.Slot6, Actions.Player.Slot7, Actions.Player.Slot8, Actions.Player.Slot9 };
         for (int slot = 0; slot < slots.Length; slot++)
         {
             if (input.Pressed(slots[slot]))
             {
-                Selected = slot;
+                Inventory.Select(slot);
             }
         }
 
         float wheel = input.Vector(Actions.Player.Hotbar).Y;
         if (wheel != 0f)
         {
-            Selected = (Selected + (wheel < 0f ? 1 : Held.Length - 1)) % Held.Length;
+            Inventory.Select(Inventory.Selected + (wheel < 0f ? 1 : -1));
         }
 
-        Selected = (Selected + (input.Pressed(Actions.Player.HotbarNext) ? 1 : 0) + (input.Pressed(Actions.Player.HotbarPrevious) ? Held.Length - 1 : 0)) % Held.Length;
-        if (Selected != was)
-        {
-            Log.Info($"holding {Blocks.Of(Holding).Name}");
-        }
+        Inventory.Select(Inventory.Selected + (input.Pressed(Actions.Player.HotbarNext) ? 1 : 0) - (input.Pressed(Actions.Player.HotbarPrevious) ? 1 : 0));
     }
 
     /// <summary>

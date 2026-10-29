@@ -400,6 +400,21 @@
           ]
         },
         {
+          "id": "c3f19a62e07b4d58",
+          "name": "Close",
+          "type": "Button",
+          "bindings": [
+            {
+              "id": "5e8b21d07a9f4c36",
+              "key": "E"
+            },
+            {
+              "id": "a07d6c3e95b14f28",
+              "button": "North"
+            }
+          ]
+        },
+        {
           "id": "8aa1836280188249",
           "name": "Point",
           "type": "Vector2",
