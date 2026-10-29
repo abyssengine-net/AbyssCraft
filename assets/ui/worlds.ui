@@ -1,0 +1,92 @@
+{
+  "abyssScene": 9,
+  "ui": {
+    "class": "WorldsScreen"
+  },
+  "assets": [],
+  "entities": [
+    {
+      "id": 72300000000001,
+      "name": "Screen",
+      "components": {
+        "Node": {},
+        "UiClasses": {
+          "0": "screen"
+        },
+        "UiStyleSheets": {
+          "sheets": [
+            {
+              "css": "ui/menu.css",
+              "guid": "7ce62cdf4ac84e0eb9c1ced29af1a99a"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": 72300000000002,
+      "name": "Title",
+      "parent": 0,
+      "components": {
+        "Text": {
+          "0": "Load World"
+        },
+        "UiClasses": {
+          "0": "title small"
+        }
+      }
+    },
+    {
+      "id": 72300000000003,
+      "name": "List",
+      "parent": 0,
+      "components": {
+        "Node": {
+          "overflow.y": "Scroll"
+        },
+        "ScrollArea": {},
+        "UiClasses": {
+          "0": "list"
+        }
+      }
+    },
+    {
+      "id": 72300000000004,
+      "name": "Empty",
+      "parent": 0,
+      "components": {
+        "Text": {
+          "0": "No worlds saved yet: New World makes one."
+        },
+        "UiClasses": {
+          "0": "caption center"
+        }
+      }
+    },
+    {
+      "id": 72300000000005,
+      "name": "Back",
+      "parent": 0,
+      "components": {
+        "Node": {},
+        "Button": {},
+        "UiClasses": {
+          "0": "button"
+        }
+      }
+    },
+    {
+      "id": 72300000000006,
+      "name": "Back Label",
+      "parent": 4,
+      "components": {
+        "Text": {
+          "0": "Back"
+        },
+        "UiClasses": {
+          "0": "button-label"
+        }
+      }
+    }
+  ]
+}

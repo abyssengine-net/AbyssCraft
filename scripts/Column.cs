@@ -64,5 +64,28 @@ public sealed class Column
         return -1;
     }
 
+    /// <summary>Its blocks as bytes, two a block, as they are kept: what a save writes.</summary>
+    public ReadOnlySpan<byte> Bytes => System.Runtime.InteropServices.MemoryMarshal.AsBytes(_blocks.AsSpan());
+
+    /// <summary>Takes its blocks from <paramref name="bytes"/>, as <see cref="Bytes"/> gave them, each section's counted again.</summary>
+    /// <exception cref="InvalidDataException">The bytes are not a column's.</exception>
+    public void Read(ReadOnlySpan<byte> bytes)
+    {
+        if (bytes.Length != _blocks.Length * sizeof(Block))
+        {
+            throw new InvalidDataException($"a column is {_blocks.Length * sizeof(Block)} bytes, not {bytes.Length}");
+        }
+
+        bytes.CopyTo(System.Runtime.InteropServices.MemoryMarshal.AsBytes(_blocks.AsSpan()));
+        Array.Clear(Filled);
+        for (int at = 0; at < _blocks.Length; at++)
+        {
+            if (_blocks[at] != Block.Air)
+            {
+                Filled[at / (Size * Size * SectionHeight)]++;
+            }
+        }
+    }
+
     private static int Index(int x, int y, int z) => (((y * Size) + z) * Size) + x;
 }

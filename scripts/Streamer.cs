@@ -16,6 +16,9 @@ namespace AbyssCraft;
 /// again once, in the frame, however many changes it had: an explosion of a hundred blocks remeshes
 /// the few sections it hit. A section's own count of changes throws away what a worker meshed of it
 /// before the last one.
+///
+/// A column changed is marked so, and saved as it is let go of, or when the world is saved; one a
+/// save holds is read from it in place of being made from the seed.
 /// </remarks>
 public sealed class Streamer
 {
@@ -26,6 +29,7 @@ public sealed class Streamer
     private readonly BlockAtlas _atlas;
     private readonly Terrain _terrain;
     private readonly Physics3D _physics;
+    private readonly WorldSave? _save;
     private readonly Archetype _sectionArchetype;
     private readonly Archetype _colliderArchetype;
     private readonly Dictionary<(int X, int Z), Loaded> _columns = [];
@@ -38,9 +42,10 @@ public sealed class Streamer
     private (int X, int Z) _center = (int.MinValue, int.MinValue);
     private List<(int X, int Z)> _byDistance = [];
 
-    /// <summary>A streamer of the world <paramref name="terrain"/> makes, drawn with <paramref name="atlas"/>.</summary>
-    public Streamer(World world, BlockAtlas atlas, Terrain terrain, Physics3D physics)
+    /// <summary>A streamer of the world <paramref name="terrain"/> makes and <paramref name="save"/> keeps, drawn with <paramref name="atlas"/>.</summary>
+    public Streamer(World world, BlockAtlas atlas, Terrain terrain, Physics3D physics, WorldSave? save)
     {
+        _save = save;
         _world = world;
         _atlas = atlas;
         _terrain = terrain;
@@ -152,6 +157,7 @@ public sealed class Streamer
         }
 
         column[x - (at.X * Column.Size), y, z - (at.Z * Column.Size)] = block;
+        loaded.Edited = true;
 
         // Every section holding a block beside this one, diagonals too: their faces and their
         // corners' shading may change with it.
@@ -212,8 +218,13 @@ public sealed class Streamer
                 Interlocked.Increment(ref _busy);
                 Task.Run(() =>
                 {
-                    var column = new Column(at.X, at.Z);
-                    _terrain.Fill(column);
+                    Column? column = _save?.ReadColumn(at.X, at.Z);
+                    if (column is null)
+                    {
+                        column = new Column(at.X, at.Z);
+                        _terrain.Fill(column);
+                    }
+
                     _generated.Enqueue(column);
                 });
                 continue;
@@ -413,6 +424,11 @@ public sealed class Streamer
         {
             Loaded column = _columns[at];
             column.Dropped = true;
+            if (column.Edited && column.Data is Column data)
+            {
+                _save?.WriteColumn(data);
+            }
+
             foreach (Piece[] pieces in new[] { column.Pieces, column.Colliders })
             {
                 for (int i = 0; i < pieces.Length; i++)
@@ -431,6 +447,50 @@ public sealed class Streamer
 
         Sections = _columns.Values.Sum(column => column.Pieces.Count(piece => piece.Entity != 0));
         _world.Apply(commands);
+    }
+
+    /// <summary>Saves every column changed since it was last saved: how many.</summary>
+    public int SaveEdited()
+    {
+        int saved = 0;
+        foreach (Loaded column in _columns.Values)
+        {
+            if (column.Edited && column.Data is Column data && _save is not null)
+            {
+                _save.WriteColumn(data);
+                column.Edited = false;
+                saved++;
+            }
+        }
+
+        return saved;
+    }
+
+    /// <summary>Lets go of the whole world: every entity it drew despawned and every mesh released; what workers still make is let go of as it comes.</summary>
+    public void Dispose()
+    {
+        CommandBuffer commands = _world.CreateCommandBuffer();
+        foreach (Loaded column in _columns.Values)
+        {
+            column.Dropped = true;
+            foreach (Piece[] pieces in new[] { column.Pieces, column.Colliders })
+            {
+                for (int i = 0; i < pieces.Length; i++)
+                {
+                    if (pieces[i].Entity != 0)
+                    {
+                        commands.Despawn(pieces[i].Entity);
+                        _world.Release(pieces[i].Mesh);
+                        pieces[i] = default;
+                    }
+                }
+            }
+        }
+
+        _world.Apply(commands);
+        _columns.Clear();
+        _changed.Clear();
+        Sections = 0;
     }
 
     private static int FloorDiv(int value, int by) => (int)MathF.Floor((float)value / by);
@@ -453,6 +513,9 @@ public sealed class Streamer
         public bool Collides { get; set; }
 
         public bool Dropped { get; set; }
+
+        /// <summary>Whether a block of it changed since it was made or last saved.</summary>
+        public bool Edited { get; set; }
 
         /// <summary>How many times each section has been changed and meshed again here.</summary>
         public int[] Changes { get; } = new int[Column.Sections];

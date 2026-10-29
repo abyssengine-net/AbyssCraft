@@ -1,0 +1,77 @@
+{
+  "abyssScene": 9,
+  "ui": {
+    "class": "WorldRow"
+  },
+  "assets": [],
+  "entities": [
+    {
+      "id": 72400000000001,
+      "name": "Row",
+      "components": {
+        "Node": {},
+        "UiClasses": {
+          "0": "row"
+        },
+        "UiStyleSheets": {
+          "sheets": [
+            {
+              "css": "ui/menu.css",
+              "guid": "7ce62cdf4ac84e0eb9c1ced29af1a99a"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": 72400000000002,
+      "name": "Open",
+      "parent": 0,
+      "components": {
+        "Node": {},
+        "Button": {},
+        "UiClasses": {
+          "0": "button row-open"
+        }
+      }
+    },
+    {
+      "id": 72400000000003,
+      "name": "Open Label",
+      "parent": 1,
+      "components": {
+        "Text": {
+          "0": "World"
+        },
+        "UiClasses": {
+          "0": "button-label"
+        }
+      }
+    },
+    {
+      "id": 72400000000004,
+      "name": "Delete",
+      "parent": 0,
+      "components": {
+        "Node": {},
+        "Button": {},
+        "UiClasses": {
+          "0": "button row-delete"
+        }
+      }
+    },
+    {
+      "id": 72400000000005,
+      "name": "Delete Label",
+      "parent": 3,
+      "components": {
+        "Text": {
+          "0": "Delete"
+        },
+        "UiClasses": {
+          "0": "button-label"
+        }
+      }
+    }
+  ]
+}

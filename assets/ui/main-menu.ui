@@ -1,0 +1,164 @@
+{
+  "abyssScene": 9,
+  "ui": {
+    "class": "MainMenu"
+  },
+  "assets": [],
+  "entities": [
+    {
+      "id": 72100000000001,
+      "name": "Screen",
+      "components": {
+        "Node": {},
+        "UiClasses": {
+          "0": "screen"
+        },
+        "UiStyleSheets": {
+          "sheets": [
+            {
+              "css": "ui/menu.css",
+              "guid": "7ce62cdf4ac84e0eb9c1ced29af1a99a"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": 72100000000002,
+      "name": "Title",
+      "parent": 0,
+      "components": {
+        "Text": {
+          "0": "AbyssCraft"
+        },
+        "UiClasses": {
+          "0": "title"
+        }
+      }
+    },
+    {
+      "id": 72100000000003,
+      "name": "Version",
+      "parent": 0,
+      "components": {
+        "Text": {
+          "0": ""
+        },
+        "UiClasses": {
+          "0": "version"
+        }
+      }
+    },
+    {
+      "id": 72100000000004,
+      "name": "Buttons",
+      "parent": 0,
+      "components": {
+        "Node": {},
+        "UiClasses": {
+          "0": "buttons"
+        }
+      }
+    },
+    {
+      "id": 72100000000005,
+      "name": "Play",
+      "parent": 3,
+      "components": {
+        "Node": {},
+        "Button": {},
+        "UiClasses": {
+          "0": "button"
+        }
+      }
+    },
+    {
+      "id": 72100000000006,
+      "name": "Play Label",
+      "parent": 4,
+      "components": {
+        "Text": {
+          "0": "New World"
+        },
+        "UiClasses": {
+          "0": "button-label"
+        }
+      }
+    },
+    {
+      "id": 72100000000007,
+      "name": "Load",
+      "parent": 3,
+      "components": {
+        "Node": {},
+        "Button": {},
+        "UiClasses": {
+          "0": "button"
+        }
+      }
+    },
+    {
+      "id": 72100000000008,
+      "name": "Load Label",
+      "parent": 6,
+      "components": {
+        "Text": {
+          "0": "Load World"
+        },
+        "UiClasses": {
+          "0": "button-label"
+        }
+      }
+    },
+    {
+      "id": 72100000000009,
+      "name": "Settings",
+      "parent": 3,
+      "components": {
+        "Node": {},
+        "Button": {},
+        "UiClasses": {
+          "0": "button"
+        }
+      }
+    },
+    {
+      "id": 72100000000010,
+      "name": "Settings Label",
+      "parent": 8,
+      "components": {
+        "Text": {
+          "0": "Settings"
+        },
+        "UiClasses": {
+          "0": "button-label"
+        }
+      }
+    },
+    {
+      "id": 72100000000011,
+      "name": "Exit",
+      "parent": 3,
+      "components": {
+        "Node": {},
+        "Button": {},
+        "UiClasses": {
+          "0": "button"
+        }
+      }
+    },
+    {
+      "id": 72100000000012,
+      "name": "Exit Label",
+      "parent": 10,
+      "components": {
+        "Text": {
+          "0": "Exit"
+        },
+        "UiClasses": {
+          "0": "button-label"
+        }
+      }
+    }
+  ]
+}

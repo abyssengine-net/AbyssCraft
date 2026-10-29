@@ -8,24 +8,44 @@ using AbyssCraft;
 namespace AbyssCraft;
 
 /// <summary>
-/// The game's start: the sky and the fog that fades the world into it, the block atlas, the world
-/// streamed round the player, the hands and the sea; the cursor locked to look while the game is
-/// clicked, and let go with Pause.
+/// The game: the title and its menus, then a world played until it is saved and left, again until
+/// Exit. As it starts, the sky, the block atlas and its icons, the hands and the sun, and the
+/// player's settings applied. A world played is streamed round the player, fogged at its edge and
+/// under water, the sea moving and the HUD over it; the cursor is locked to look once the game is
+/// clicked; E opens the inventory and Escape the pause menu, the world held still. It is saved every
+/// two minutes, as it is left, and as the game ends.
 /// </summary>
 public sealed class Game : IPlugin
 {
-    /// <summary>The world played, until a new world can be named and seeded.</summary>
-    public const int Seed = 20261029;
+    /// <summary>How often a world played is saved, in seconds.</summary>
+    public const float SaveEvery = 120f;
 
-    /// <summary>The camera's field of view, in degrees from the top of the view to the bottom.</summary>
-    public const float FieldOfView = 70f;
+    /// <summary>How much wider the view is at a sprint: the genre's 15 percent.</summary>
+    public const float SprintWidening = 0.15f;
+
+    /// <summary>The sky's color, sRGB, which the world fades into before the edge of what is drawn.</summary>
+    public static readonly Vector4 SkyColor = new(0.6f, 0.76f, 0.98f, 1f);
+
+    /// <summary>The color of water seen from in it, sRGB.</summary>
+    public static readonly Vector4 WaterColor = new(0.08f, 0.22f, 0.5f, 1f);
+
+    // How far the eye sees in water before all of it is water's color.
+    private const float WaterSight = 14f;
 
     private static World s_world = null!;
+    private static Session? s_session;
+    private static bool s_menu;
 
-    /// <summary>The world being played: its blocks and what draws them, once it has started.</summary>
-    public static Streamer? Streamer { get; private set; }
+    // Whether the eye was in water when the sky was last colored; null before it was.
+    private static bool? s_under;
 
-    /// <summary>Every block's icon, as the hotbar and the inventory show them, once the world has started.</summary>
+    /// <summary>The camera's field of view, in degrees from the top of the view to the bottom: the settings'.</summary>
+    public static float FieldOfView { get; set; } = 70f;
+
+    /// <summary>The world being played: its blocks and what draws them; none at the title.</summary>
+    public static Streamer? Streamer => s_session?.Streamer;
+
+    /// <summary>Every block's icon, as the hotbar and the inventory show them, once the game has started.</summary>
     public static Icons? Icons { get; private set; }
 
     /// <inheritdoc/>
@@ -36,61 +56,68 @@ public sealed class Game : IPlugin
 
         // Built at every Play in the editor, which keeps the statics of the play before: what they hold
         // starts again here, as it does in a game on its own.
-        Streamer = null;
-        Icons = null;
-        s_under = null;
+        (s_session, s_menu, s_under, Icons, FieldOfView) = (null, false, null, null, 70f);
         Sea.Clear();
         Inventory.Clear();
         Players.Add(schedule);
         Sky.Add(schedule);
 
-        schedule.AddFlow("World", async flow =>
+        schedule.AddFlow("Game", async flow =>
         {
             world.SetClearColor(SkyColor.X, SkyColor.Y, SkyColor.Z);
             Physics3D physics = world.Services.Get<Physics3D>();
             BlockAtlas atlas = await BlockAtlas.Build(world, flow);
             Icons icons = Icons.Build(world, atlas);
             Icons = icons;
-            var terrain = new Terrain(Seed);
-            Players.Spawn = Land(terrain);
-            var streamer = new Streamer(world, atlas, terrain, physics);
-            Streamer = streamer;
             Hands.Start(world);
             Sky.Start(world);
+            world.Preferences.Use<GameSettings>().Apply(world);
 
-            float seen = 0f;
             while (true)
             {
-                streamer.Step(Players.Feet.X, Players.Feet.Z);
-                if (Players.Camera != 0)
+                s_menu = true;
+                world.Ui.Find<Hud>()?.Showing(false);
+                WorldStart? start = await Menus.Title(world, flow);
+                if (start is null)
                 {
-                    seen = View(world, seen);
-                    Air(world, streamer);
-                    Sky.Step(world);
+                    world.Application.Quit();
+                    return;
                 }
 
-                Hands.Step(world, streamer);
-                world.Ui.Find<Hud>()?.Step(icons);
-                Sea.Step(streamer, world.Time.DeltaTime);
-                await flow.NextFrame();
+                if (Session.Begin(world, atlas, physics, start) is not Session session)
+                {
+                    continue;
+                }
+
+                s_session = session;
+                s_menu = false;
+                world.Ui.Find<Hud>()?.Showing(true);
+                await Play(world, flow, session, icons);
+                session.End();
+                s_session = null;
+                s_under = null;
+                world.SetClearColor(SkyColor.X, SkyColor.Y, SkyColor.Z);
+                if (Players.Camera != 0)
+                {
+                    world.SetFog(Players.Camera, null);
+                }
             }
         });
 
         // How the game keeps up, said every three seconds: what the debug screen will show.
         schedule.AddFlow("Frame rate", async flow =>
         {
-            int frames = 0;
             float time = 0f;
             float slowest = 0f;
             while (true)
             {
                 await flow.NextFrame();
                 float frame = world.Time.UnscaledDeltaTime;
-                (frames, time, slowest) = (frames + 1, time + frame, MathF.Max(slowest, frame));
+                (time, slowest) = (time + frame, MathF.Max(slowest, frame));
                 if (time >= 3f)
                 {
-                    Log.Info($"{frames / time:F1} frames a second, the slowest {slowest * 1000f:F1} ms; {Streamer?.Sections ?? 0} sections, {world.VisibleCount()} drawn");
-                    (frames, time, slowest) = (0, 0f, 0f);
+                    Log.Info($"{world.Display.FrameRate:F1} frames a second, the slowest {slowest * 1000f:F1} ms; {Streamer?.Sections ?? 0} sections, {world.VisibleCount()} drawn");
+                    (time, slowest) = (0f, 0f);
                 }
             }
         });
@@ -106,9 +133,9 @@ public sealed class Game : IPlugin
                 PlayerInput input = s_world.Input;
                 if (open == 0)
                 {
-                    if (Icons is not null && input.Pressed(Actions.Player.Inventory))
+                    if (s_session is not null && !s_menu && Icons is not null && input.Pressed(Actions.Player.Inventory))
                     {
-                        open = s_world.Ui.Open<InventoryScreen>(modal: true);
+                        open = s_world.Ui.Open<InventoryScreen>(modal: true, sortOrder: 10);
                         s_world.Cursor.Unlock();
                         s_world.Cursor.Show();
                     }
@@ -118,67 +145,91 @@ public sealed class Game : IPlugin
 
                 InventoryScreen? screen = InventoryScreen.Current;
                 screen?.Step(Icons!);
-                if (screen?.CloseAsked == true || input.Pressed(Actions.UI.Close))
+                if (screen?.CloseAsked == true || input.Pressed(Actions.UI.Close) || s_session is null)
                 {
                     s_world.Ui.Close(open);
                     open = 0;
                     Inventory.PutBack();
-                    s_world.Cursor.Lock();
-                    s_world.Cursor.Hide();
+                    Look(s_world);
                 }
             }
         });
 
+        // Looking while the cursor is locked, which takes a frame or two to happen, and which the
+        // editor undoes with Escape too; a click on the game locks it again, while a world is played
+        // with no menu over it.
         schedule.AddFlow("Cursor", async flow =>
         {
-            int locking = 0;
             while (true)
             {
                 await flow.NextFrame();
-                PlayerInput input = s_world.Input;
                 GameCursor cursor = s_world.Cursor;
-
-                // Looking while the cursor is locked, which takes a frame or two to happen, and which
-                // the editor undoes with Escape too, the cursor shown again then.
                 Players.Looking = cursor.IsLocked;
-                locking = Math.Max(0, locking - 1);
-                if (!cursor.IsLocked)
+                if (!cursor.IsLocked && s_session is not null && !s_menu && s_world.Input.Pressed(Actions.Player.Attack))
                 {
-                    if (cursor.IsHidden && locking == 0)
-                    {
-                        cursor.Show();
-                    }
-
-                    if (input.Pressed(Actions.Player.Attack))
-                    {
-                        cursor.Lock();
-                        cursor.Hide();
-                        locking = 10;
-                    }
-                }
-                else if (input.Pressed(Actions.Player.Pause))
-                {
-                    cursor.Unlock();
-                    cursor.Show();
+                    Look(s_world);
                 }
             }
         });
     }
 
-    /// <summary>The sky's color, sRGB, which the world fades into before the edge of what is drawn.</summary>
-    public static readonly Vector4 SkyColor = new(0.6f, 0.76f, 0.98f, 1f);
+    /// <inheritdoc/>
+    public void Stopping(World world) => s_session?.Save();
 
-    /// <summary>The color of water seen from in it, sRGB.</summary>
-    public static readonly Vector4 WaterColor = new(0.08f, 0.22f, 0.5f, 1f);
+    // A world played, a frame at a time, until the pause menu leaves it: Escape holds the game still
+    // under the menu, and the world is saved every two minutes.
+    private static async Task Play(World world, GameCode flow, Session session, Icons icons)
+    {
+        float seen = 0f;
+        float sinceSaved = 0f;
+        Look(world);
+        while (true)
+        {
+            Streamer streamer = session.Streamer;
+            streamer.Step(Players.Feet.X, Players.Feet.Z);
+            if (Players.Camera != 0)
+            {
+                seen = View(world, seen);
+                Air(world, streamer);
+                Sky.Step(world);
+            }
 
-    // How far the eye sees in water before all of it is water's color.
-    private const float WaterSight = 14f;
+            Hands.Step(world, streamer);
+            world.Ui.Find<Hud>()?.Step(icons);
+            Sea.Step(streamer, world.Time.DeltaTime);
 
-    // Whether the eye was in water when the sky was last colored; null before it was.
-    private static bool? s_under;
+            sinceSaved += world.Time.UnscaledDeltaTime;
+            if (sinceSaved >= SaveEvery)
+            {
+                sinceSaved = 0f;
+                session.Save();
+            }
 
-    /// <summary>How much wider the view is at a sprint: the genre's 15 percent.</summary>
-    public const float SprintWidening = 0.15f;
+            if (world.Input.Pressed(Actions.Player.Pause))
+            {
+                s_menu = true;
+                world.Time.Scale = 0f;
+                PauseChoice chosen = await Menus.Pause(world, flow);
+                world.Time.Scale = 1f;
+                s_menu = false;
+                if (chosen == PauseChoice.QuitToTitle)
+                {
+                    return;
+                }
+
+                Look(world);
+            }
+
+            await flow.NextFrame();
+        }
+    }
+
+    // The cursor held in the window and hidden, for the mouse to turn the view.
+    private static void Look(World world)
+    {
+        world.Cursor.Lock();
+        world.Cursor.Hide();
+    }
 
     // The camera's field of view, eased toward its width at the speed the player goes, wider sprinting:
     // what it was last told, and what it is told now.
@@ -212,36 +263,5 @@ public sealed class Game : IPlugin
             world.SetClearColor(sky.X, sky.Y, sky.Z);
             s_under = under;
         }
-    }
-
-    // The nearest dry land to the middle of the world, found outward in rings: where the player starts.
-    private static Vector3 Land(Terrain terrain)
-    {
-        for (int ring = 0; ring <= 512; ring += 4)
-        {
-            for (int x = -ring; x <= ring; x += 4)
-            {
-                foreach (int z in new[] { -ring, ring })
-                {
-                    if (terrain.HeightAt(x, z) > Terrain.SeaLevel)
-                    {
-                        return new Vector3(x + 0.5f, terrain.HeightAt(x, z) + 1f, z + 0.5f);
-                    }
-                }
-            }
-
-            for (int z = -ring + 4; z < ring; z += 4)
-            {
-                foreach (int x in new[] { -ring, ring })
-                {
-                    if (terrain.HeightAt(x, z) > Terrain.SeaLevel)
-                    {
-                        return new Vector3(x + 0.5f, terrain.HeightAt(x, z) + 1f, z + 0.5f);
-                    }
-                }
-            }
-        }
-
-        return new Vector3(0.5f, terrain.HeightAt(0, 0) + 1f, 0.5f);
     }
 }

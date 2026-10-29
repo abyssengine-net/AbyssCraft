@@ -17,7 +17,11 @@ partial class Hud
         }
 
         _drawn = -1;
+        Showing(Game.Streamer is not null);
     }
+
+    /// <summary>Shows it, or hides all of it: hidden at the title, with no world to play.</summary>
+    internal void Showing(bool on) => Hud2.ToggleClass("hidden", !on);
 
     /// <summary>A frame of the HUD: the hotbar drawn again where the inventory changed since it was last.</summary>
     internal void Step(Icons icons)

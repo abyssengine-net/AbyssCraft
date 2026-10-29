@@ -51,6 +51,19 @@ public static class Inventory
         Version++;
     }
 
+    /// <summary>Every slot as it is now, a copy: what a save keeps.</summary>
+    public static Stack[] Snapshot() => [.. s_slots];
+
+    /// <summary>Takes the slots a save kept, the cursor empty and <paramref name="selected"/> held.</summary>
+    public static void Restore(ReadOnlySpan<Stack> slots, int selected)
+    {
+        Array.Clear(s_slots);
+        slots[..Math.Min(slots.Length, Size)].CopyTo(s_slots);
+        Cursor = default;
+        Selected = Math.Clamp(selected, 0, Hotbar - 1);
+        Version++;
+    }
+
     /// <summary>Holds a hotbar slot, 0 to 8.</summary>
     public static void Select(int slot)
     {

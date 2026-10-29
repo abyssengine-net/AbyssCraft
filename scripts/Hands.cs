@@ -60,6 +60,18 @@ public static class Hands
         world.Release(edges);
     }
 
+    /// <summary>Hides the outline, as the world is left.</summary>
+    public static void Hide(World world)
+    {
+        if (s_shown)
+        {
+            world.SetVisibility(s_outline, EntityVisibility.Hidden);
+            s_shown = false;
+        }
+
+        Looked = null;
+    }
+
     /// <summary>A frame of the hands: the block looked at found and outlined, and what was pressed done to it.</summary>
     public static void Step(World world, Streamer streamer)
     {

@@ -105,15 +105,11 @@ public partial struct Player
     public bool Placed;
 }
 
-/// <summary>The camera the player sees through, a child of its body at eye height, turned by the mouse.</summary>
+/// <summary>The camera the player sees through, a child of its body at eye height, turned by the mouse as fast as the settings say.</summary>
 [AbyssComponent]
 [StructLayout(LayoutKind.Sequential)]
 public partial struct PlayerEyes
 {
-    /// <summary>Degrees turned for each pixel the mouse moves.</summary>
-    [Tooltip("Degrees turned for each pixel the mouse moves.")]
-    public float Sensitivity = 0.12f;
-
     /// <summary>Which way it faces round, in degrees.</summary>
     [HideInInspector]
     public float Yaw;
@@ -150,6 +146,9 @@ public static class Players
     private const float Skin = 1e-4f;
 
     private static bool s_jump;
+    private static bool s_place;
+    private static (float Yaw, float Pitch)? s_face;
+    private static bool s_exact;
     private static Vector3 s_spawn = new(0.5f, 120f, 0.5f);
 
     /// <summary>Where the player is put as the world starts, a column of dry land near the middle: where its feet are, and the world made round them, until it is.</summary>
@@ -173,6 +172,15 @@ public static class Players
 
     /// <summary>Whether the mouse looks, its cursor locked in the window.</summary>
     public static bool Looking { get; set; }
+
+    /// <summary>Degrees the eyes turn for each pixel the mouse moves: the settings' Sensitivity.</summary>
+    public static float Sensitivity { get; set; } = 0.12f;
+
+    /// <summary>Which way the eyes face round, in degrees, as last turned: what a save keeps.</summary>
+    public static float Yaw { get; private set; }
+
+    /// <summary>How far up the eyes look, in degrees, as last turned: what a save keeps.</summary>
+    public static float Pitch { get; private set; }
 
     /// <summary>Whether the player crouches, Crouch held: slow, its eyes lower, and kept from walking off an edge.</summary>
     public static bool Crouching { get; private set; }
@@ -209,8 +217,14 @@ public static class Players
                 for (int i = 0; i < transforms.Length; i++)
                 {
                     ref PlayerEyes head = ref heads[i];
-                    head.Yaw -= look.X * head.Sensitivity;
-                    head.Pitch = Math.Clamp(head.Pitch + (look.Y * head.Sensitivity), -89f, 89f);
+                    if (s_face is (float yaw, float pitch))
+                    {
+                        (head.Yaw, head.Pitch) = (yaw, pitch);
+                    }
+
+                    head.Yaw -= look.X * Sensitivity;
+                    head.Pitch = Math.Clamp(head.Pitch + (look.Y * Sensitivity), -89f, 89f);
+                    (Yaw, Pitch) = (head.Yaw, head.Pitch);
                     Quaternion turned = Quaternion.CreateFromYawPitchRoll(head.Yaw * (MathF.PI / 180f), head.Pitch * (MathF.PI / 180f), 0f);
                     (transforms[i].RotationX, transforms[i].RotationY, transforms[i].RotationZ, transforms[i].RotationW) = (turned.X, turned.Y, turned.Z, turned.W);
                     transforms[i].TranslationY = EyeLift;
@@ -218,6 +232,8 @@ public static class Players
                     Camera = chunk.Entities[i];
                 }
             }
+
+            s_face = null;
         });
 
         // Drawn between where the last two steps put it, as far between as the clock is past the last.
@@ -261,6 +277,11 @@ public static class Players
 
                     // Held still until the blocks it stands among are made: at the start, and wherever
                     // it gets ahead of the world being made.
+                    if (s_place)
+                    {
+                        who.Placed = false;
+                    }
+
                     Vector3 at = who.Placed ? who.Current : Spawn;
                     if (streamer is null || !streamer.Made(at.X, at.Z))
                     {
@@ -270,9 +291,11 @@ public static class Players
 
                     if (!who.Placed)
                     {
+                        // On the ground at the spawn, or just where a save left it.
                         int ground = streamer.TopAt((int)MathF.Floor(Spawn.X), (int)MathF.Floor(Spawn.Z));
-                        who.Current = new Vector3(Spawn.X, ground + 1f, Spawn.Z);
-                        (who.Previous, who.Velocity, who.Placed) = (who.Current, Vector3.Zero, true);
+                        who.Current = s_exact ? Spawn : new Vector3(Spawn.X, ground + 1f, Spawn.Z);
+                        (who.Previous, who.Velocity, who.Placed, who.OnGround, who.Swimming) = (who.Current, Vector3.Zero, true, false, false);
+                        s_place = false;
                     }
 
                     Vector3 wish = (forward * move.Y) + (right * move.X);
@@ -297,12 +320,25 @@ public static class Players
         });
     }
 
+    /// <summary>
+    /// Puts the player in a world as it starts: on the ground at <paramref name="spawn"/> for a new
+    /// one, or just at <paramref name="saved"/>'s feet, facing as it did, for one played before.
+    /// </summary>
+    public static void Arrive(Vector3 spawn, PlayerState? saved)
+    {
+        Spawn = saved?.Feet ?? spawn;
+        s_exact = saved is not null;
+        s_face = saved is null ? (0f, 0f) : (saved.Yaw, saved.Pitch);
+        s_place = true;
+    }
+
     // Everything a play left here, as a game on its own starts: the editor plays a game again with
     // what its last play left in its statics.
     private static void Reset()
     {
         s_jump = false;
         Spawn = new Vector3(0.5f, 120f, 0.5f);
+        (s_place, s_face, s_exact, Yaw, Pitch) = (false, null, false, 0f, 0f);
         Facing = -Vector3.UnitZ;
         Camera = 0;
         Looking = false;

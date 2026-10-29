@@ -1,0 +1,20 @@
+/* The game's look beneath every document's own sheets: its text in Bytesized, a pixel font as
+   blocky as the world (SIL Open Font License, fonts/Bytesized/OFL.txt). Its pixels are an eighth
+   of its size, so its sizes are steps of 8 and its pixels whole at the reference resolution;
+   smoothed, so a screen the interface is scaled to keeps every pixel of a letter, if softer. */
+
+@font-face {
+    font-family: "Bytesized";
+    src: url("fonts/Bytesized/Bytesized-Regular.ttf");
+}
+
+* {
+    font-family: "Bytesized";
+}
+
+/* Every text shadowed a quarter as bright, one of its pixels down and to the right, so it reads
+   over the sky and the world alike: 4 pixels for the 32 pixel text most of it is, and the sheets
+   saying otherwise where their text is bigger or smaller. */
+* {
+    text-shadow: 4px 4px #3f3f3f;
+}

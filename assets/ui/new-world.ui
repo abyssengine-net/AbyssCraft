@@ -1,0 +1,157 @@
+{
+  "abyssScene": 9,
+  "ui": {
+    "class": "NewWorldScreen"
+  },
+  "assets": [],
+  "entities": [
+    {
+      "id": 72200000000001,
+      "name": "Screen",
+      "components": {
+        "Node": {},
+        "UiClasses": {
+          "0": "screen"
+        },
+        "UiStyleSheets": {
+          "sheets": [
+            {
+              "css": "ui/menu.css",
+              "guid": "7ce62cdf4ac84e0eb9c1ced29af1a99a"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": 72200000000002,
+      "name": "Title",
+      "parent": 0,
+      "components": {
+        "Text": {
+          "0": "New World"
+        },
+        "UiClasses": {
+          "0": "title small"
+        }
+      }
+    },
+    {
+      "id": 72200000000003,
+      "name": "Name Caption",
+      "parent": 0,
+      "components": {
+        "Text": {
+          "0": "World name"
+        },
+        "UiClasses": {
+          "0": "caption"
+        }
+      }
+    },
+    {
+      "id": 72200000000004,
+      "name": "Name",
+      "parent": 0,
+      "components": {
+        "Node": {},
+        "UiTextField": {
+          "max_characters": 32,
+          "value": "New World"
+        },
+        "UiClasses": {
+          "0": "field"
+        }
+      }
+    },
+    {
+      "id": 72200000000005,
+      "name": "Seed Caption",
+      "parent": 0,
+      "components": {
+        "Text": {
+          "0": "Seed: blank for a random one"
+        },
+        "UiClasses": {
+          "0": "caption"
+        }
+      }
+    },
+    {
+      "id": 72200000000006,
+      "name": "Seed",
+      "parent": 0,
+      "components": {
+        "Node": {},
+        "UiTextField": {
+          "max_characters": 32,
+          "value": ""
+        },
+        "UiClasses": {
+          "0": "field"
+        }
+      }
+    },
+    {
+      "id": 72200000000007,
+      "name": "Buttons",
+      "parent": 0,
+      "components": {
+        "Node": {},
+        "UiClasses": {
+          "0": "pair"
+        }
+      }
+    },
+    {
+      "id": 72200000000008,
+      "name": "Create",
+      "parent": 6,
+      "components": {
+        "Node": {},
+        "Button": {},
+        "UiClasses": {
+          "0": "button half"
+        }
+      }
+    },
+    {
+      "id": 72200000000009,
+      "name": "Create Label",
+      "parent": 7,
+      "components": {
+        "Text": {
+          "0": "Create World"
+        },
+        "UiClasses": {
+          "0": "button-label"
+        }
+      }
+    },
+    {
+      "id": 72200000000010,
+      "name": "Back",
+      "parent": 6,
+      "components": {
+        "Node": {},
+        "Button": {},
+        "UiClasses": {
+          "0": "button half"
+        }
+      }
+    },
+    {
+      "id": 72200000000011,
+      "name": "Back Label",
+      "parent": 9,
+      "components": {
+        "Text": {
+          "0": "Back"
+        },
+        "UiClasses": {
+          "0": "button-label"
+        }
+      }
+    }
+  ]
+}

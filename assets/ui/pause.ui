@@ -1,0 +1,126 @@
+{
+  "abyssScene": 9,
+  "ui": {
+    "class": "PauseMenu"
+  },
+  "assets": [],
+  "entities": [
+    {
+      "id": 72600000000001,
+      "name": "Screen",
+      "components": {
+        "Node": {},
+        "UiClasses": {
+          "0": "screen dim"
+        },
+        "UiStyleSheets": {
+          "sheets": [
+            {
+              "css": "ui/menu.css",
+              "guid": "7ce62cdf4ac84e0eb9c1ced29af1a99a"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": 72600000000002,
+      "name": "Title",
+      "parent": 0,
+      "components": {
+        "Text": {
+          "0": "Paused"
+        },
+        "UiClasses": {
+          "0": "title small"
+        }
+      }
+    },
+    {
+      "id": 72600000000003,
+      "name": "Buttons",
+      "parent": 0,
+      "components": {
+        "Node": {},
+        "UiClasses": {
+          "0": "buttons"
+        }
+      }
+    },
+    {
+      "id": 72600000000004,
+      "name": "Resume",
+      "parent": 2,
+      "components": {
+        "Node": {},
+        "Button": {},
+        "UiClasses": {
+          "0": "button"
+        }
+      }
+    },
+    {
+      "id": 72600000000005,
+      "name": "Resume Label",
+      "parent": 3,
+      "components": {
+        "Text": {
+          "0": "Back to Game"
+        },
+        "UiClasses": {
+          "0": "button-label"
+        }
+      }
+    },
+    {
+      "id": 72600000000006,
+      "name": "Settings",
+      "parent": 2,
+      "components": {
+        "Node": {},
+        "Button": {},
+        "UiClasses": {
+          "0": "button"
+        }
+      }
+    },
+    {
+      "id": 72600000000007,
+      "name": "Settings Label",
+      "parent": 5,
+      "components": {
+        "Text": {
+          "0": "Settings"
+        },
+        "UiClasses": {
+          "0": "button-label"
+        }
+      }
+    },
+    {
+      "id": 72600000000008,
+      "name": "Quit",
+      "parent": 2,
+      "components": {
+        "Node": {},
+        "Button": {},
+        "UiClasses": {
+          "0": "button"
+        }
+      }
+    },
+    {
+      "id": 72600000000009,
+      "name": "Quit Label",
+      "parent": 7,
+      "components": {
+        "Text": {
+          "0": "Save and Quit to Title"
+        },
+        "UiClasses": {
+          "0": "button-label"
+        }
+      }
+    }
+  ]
+}

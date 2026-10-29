@@ -1,0 +1,150 @@
+/* The menus' look, every one of them: a column in the middle of the screen over the world or the
+   sky, square grey buttons with a dark edge that light blue under the pointer, and plain white
+   text, blocky as the world is. */
+
+.screen {
+    width: 100%;
+    height: 100%;
+    /* The sky or the world behind dimmed by half, so the menu reads over either. */
+    background-color: #00000080;
+    flex-direction: column;
+    justify-content: center;
+    align-items: center;
+    row-gap: 12px;
+}
+
+.screen.dim {
+    background-color: #00000090;
+}
+
+.title {
+    font-size: 128px;
+    text-shadow: 16px 16px #3f3f3f;
+    color: #f4f4f4;
+    margin-bottom: 20px;
+}
+
+.title.small {
+    font-size: 64px;
+    text-shadow: 8px 8px #3f3f3f;
+    margin-bottom: 12px;
+}
+
+.version {
+    font-size: 24px;
+    text-shadow: 3px 3px #3f3f3f;
+    color: #f2f2f2;
+    margin-bottom: 18px;
+}
+
+.buttons {
+    flex-direction: column;
+    align-items: center;
+    row-gap: 10px;
+}
+
+.pair {
+    flex-direction: row;
+    column-gap: 10px;
+    margin-top: 10px;
+}
+
+.button {
+    width: 520px;
+    height: 64px;
+    justify-content: center;
+    align-items: center;
+    border-width: 3px;
+    border-color: #141414;
+    background-color: #6c6c6c;
+}
+
+.button:hover {
+    background-color: #7e8fc0;
+    border-color: #f4f4f4;
+}
+
+.button.half {
+    width: 255px;
+}
+
+.button-label {
+    font-size: 32px;
+    color: #ffffff;
+}
+
+.caption {
+    width: 520px;
+    font-size: 24px;
+    text-shadow: 3px 3px #3f3f3f;
+    color: #f2f2f2;
+    margin-top: 6px;
+}
+
+.caption.center {
+    width: auto;
+}
+
+.field {
+    width: 520px;
+    height: 64px;
+    padding: 9px;
+    border-width: 3px;
+    border-color: #a8a8a8;
+    background-color: #000000;
+    color: #ffffff;
+    font-size: 32px;
+}
+
+.field:focus {
+    border-color: #ffffff;
+}
+
+.list {
+    width: 720px;
+    max-height: 420px;
+    flex-direction: column;
+    row-gap: 8px;
+    padding: 8px;
+    border-width: 3px;
+    border-color: #2a2a2a;
+    background-color: #00000060;
+}
+
+.row {
+    flex-direction: row;
+    column-gap: 8px;
+    flex-shrink: 0;
+}
+
+.button.row-open {
+    width: 556px;
+    height: 64px;
+}
+
+.button.row-delete {
+    width: 132px;
+    height: 64px;
+}
+
+.setting {
+    flex-direction: row;
+    align-items: center;
+    column-gap: 10px;
+}
+
+.button.step {
+    width: 64px;
+}
+
+.setting-label {
+    width: 372px;
+    font-size: 32px;
+    color: #ffffff;
+    text-align: center;
+}
+
+/* Taken out of the layout: an empty list's note while there are worlds. */
+.hidden {
+    display: none;
+}
