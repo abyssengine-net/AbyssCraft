@@ -8,8 +8,9 @@ using AbyssCraft;
 namespace AbyssCraft;
 
 /// <summary>
-/// The game's start: the sky, the block atlas, the world streamed round the player and the hands;
-/// the cursor locked to look while the game is clicked, and let go with Pause.
+/// The game's start: the sky and the fog that fades the world into it, the block atlas, the world
+/// streamed round the player, the hands and the sea; the cursor locked to look while the game is
+/// clicked, and let go with Pause.
 /// </summary>
 public sealed class Game : IPlugin
 {
@@ -29,11 +30,17 @@ public sealed class Game : IPlugin
     {
         World world = schedule.World;
         s_world = world;
+
+        // Built at every Play in the editor, which keeps the statics of the play before: what they hold
+        // starts again here, as it does in a game on its own.
+        Streamer = null;
+        s_under = null;
+        Sea.Clear();
         Players.Add(schedule);
 
         schedule.AddFlow("World", async flow =>
         {
-            world.SetClearColor(0.55f, 0.74f, 0.96f);
+            world.SetClearColor(Sky.X, Sky.Y, Sky.Z);
             Physics3D physics = world.Services.Get<Physics3D>();
             BlockAtlas atlas = await BlockAtlas.Build(world, flow);
             var terrain = new Terrain(Seed);
@@ -49,9 +56,11 @@ public sealed class Game : IPlugin
                 if (Players.Camera != 0)
                 {
                     seen = View(world, seen);
+                    Air(world, streamer);
                 }
 
                 Hands.Step(world, streamer);
+                Sea.Step(streamer, world.Time.DeltaTime);
                 await flow.NextFrame();
             }
         });
@@ -111,6 +120,18 @@ public sealed class Game : IPlugin
         });
     }
 
+    /// <summary>The sky's color, sRGB, which the world fades into before the edge of what is drawn.</summary>
+    public static readonly Vector4 Sky = new(0.6f, 0.76f, 0.98f, 1f);
+
+    /// <summary>The color of water seen from in it, sRGB.</summary>
+    public static readonly Vector4 Water = new(0.08f, 0.22f, 0.5f, 1f);
+
+    // How far the eye sees in water before all of it is water's color.
+    private const float WaterSight = 14f;
+
+    // Whether the eye was in water when the sky was last colored; null before it was.
+    private static bool? s_under;
+
     /// <summary>How much wider the view is at a sprint: the genre's 15 percent.</summary>
     public const float SprintWidening = 0.15f;
 
@@ -126,6 +147,26 @@ public sealed class Game : IPlugin
         }
 
         return now;
+    }
+
+    // The air the camera sees through: the sky's fog, whole a little before the nearest edge of the
+    // columns drawn, so the world fades out rather than ends; in water, the water's, close, the sky
+    // its color too. Told every frame, which writes nothing while the fog is as told.
+    private static void Air(World world, Streamer streamer)
+    {
+        Vector3 eye = Players.Eye;
+        (int x, int y, int z) = ((int)MathF.Floor(eye.X), (int)MathF.Floor(eye.Y), (int)MathF.Floor(eye.Z));
+        bool under = streamer.BlockAt(x, y, z) == Block.Water
+            && (eye.Y - y < Mesher.WaterTop || streamer.BlockAt(x, y + 1, z) == Block.Water);
+
+        float edge = (streamer.ViewDistance * Column.Size) - 4f;
+        world.SetFog(Players.Camera, under ? CameraFog.Linear(Water, 0.5f, WaterSight) : CameraFog.Linear(Sky, edge * 0.6f, edge));
+        if (under != s_under)
+        {
+            Vector4 sky = under ? Water : Sky;
+            world.SetClearColor(sky.X, sky.Y, sky.Z);
+            s_under = under;
+        }
     }
 
     // The nearest dry land to the middle of the world, found outward in rings: where the player starts.

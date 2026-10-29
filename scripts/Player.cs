@@ -35,6 +35,30 @@ public partial struct Player
     [Tooltip("The fastest it falls, in meters a second.")]
     public float FastestFall = 78f;
 
+    /// <summary>How much of its speed it keeps in water.</summary>
+    [Tooltip("How much of its speed it keeps in water.")]
+    public float SwimFactor = 0.45f;
+
+    /// <summary>Meters a second faster each second it sinks in water.</summary>
+    [Tooltip("Meters a second faster each second it sinks in water.")]
+    public float WaterGravity = 9f;
+
+    /// <summary>Meters a second faster each second it swims up with Jump held.</summary>
+    [Tooltip("Meters a second faster each second it swims up with Jump held.")]
+    public float SwimStrength = 21f;
+
+    /// <summary>The fastest it sinks in water, in meters a second.</summary>
+    [Tooltip("The fastest it sinks in water, in meters a second.")]
+    public float SinkSpeed = 2.5f;
+
+    /// <summary>The fastest it swims up, in meters a second.</summary>
+    [Tooltip("The fastest it swims up, in meters a second.")]
+    public float SwimUpSpeed = 3f;
+
+    /// <summary>Meters a second up it hops out of water at, Jump held against a ledge.</summary>
+    [Tooltip("Meters a second up it hops out of water at, Jump held against a ledge.")]
+    public float ClimbOut = 7f;
+
     /// <summary>Where its feet are after the last step.</summary>
     [HideInInspector]
     public Vector3 Current;
@@ -50,6 +74,14 @@ public partial struct Player
     /// <summary>Whether it stood on a block after the last step.</summary>
     [HideInInspector]
     public bool OnGround;
+
+    /// <summary>Whether its body is in water after the last step.</summary>
+    [HideInInspector]
+    public bool Swimming;
+
+    /// <summary>Whether a block stopped it across or along in the last step.</summary>
+    [HideInInspector]
+    public bool Blocked;
 
     /// <summary>Whether it has been put at the spawn, the ground there made.</summary>
     [HideInInspector]
@@ -90,9 +122,14 @@ public static class Players
     private const float Skin = 1e-4f;
 
     private static bool s_jump;
+    private static Vector3 s_spawn = new(0.5f, 120f, 0.5f);
 
-    /// <summary>Where the player is put as the world starts: a column of dry land near the middle.</summary>
-    public static Vector3 Spawn { get; set; } = new(0.5f, 120f, 0.5f);
+    /// <summary>Where the player is put as the world starts, a column of dry land near the middle: where its feet are, and the world made round them, until it is.</summary>
+    public static Vector3 Spawn
+    {
+        get => s_spawn;
+        set => (s_spawn, Feet, Eye) = (value, value, value + new Vector3(0f, EyeHeight, 0f));
+    }
 
     /// <summary>Where the feet are after the last step, the spawn until the player is put there.</summary>
     public static Vector3 Feet { get; private set; } = new(0.5f, 120f, 0.5f);
@@ -115,6 +152,7 @@ public static class Players
     /// <summary>Adds the systems that turn the eyes, walk the body and draw it between its steps.</summary>
     public static void Add(Schedule schedule)
     {
+        Reset();
         World world = schedule.World;
         ComponentType<Transform> transform = world.Transform();
         ComponentType<PlayerEyes> eyes = world.Component<PlayerEyes>();
@@ -203,11 +241,12 @@ public static class Players
                         wish = Vector3.Normalize(wish);
                     }
 
-                    float speed = sprinting ? who.SprintSpeed : who.WalkSpeed;
+                    who.Swimming = streamer.BlockAt((int)MathF.Floor(who.Current.X), (int)MathF.Floor(who.Current.Y + 0.4f), (int)MathF.Floor(who.Current.Z)) == Block.Water;
+                    float speed = (sprinting ? who.SprintSpeed : who.WalkSpeed) * (who.Swimming ? who.SwimFactor : 1f);
                     who.Velocity.X = wish.X * speed;
                     who.Velocity.Z = wish.Z * speed;
-                    who.Velocity.Y = jump && who.OnGround ? who.JumpSpeed : MathF.Max(who.Velocity.Y - (who.Gravity * step), -who.FastestFall);
-                    Sprinting = who.SprintSpeed > who.WalkSpeed
+                    who.Velocity.Y = who.Swimming ? Swim(who, jump, step) : jump && who.OnGround ? who.JumpSpeed : MathF.Max(who.Velocity.Y - (who.Gravity * step), -who.FastestFall);
+                    Sprinting = !who.Swimming && who.SprintSpeed > who.WalkSpeed
                         ? Math.Clamp((new Vector2(who.Velocity.X, who.Velocity.Z).Length() - who.WalkSpeed) / (who.SprintSpeed - who.WalkSpeed), 0f, 1f)
                         : 0f;
 
@@ -217,6 +256,32 @@ public static class Players
                 }
             }
         });
+    }
+
+    // Everything a play left here, as a game on its own starts: the editor plays a game again with
+    // what its last play left in its statics.
+    private static void Reset()
+    {
+        s_jump = false;
+        Spawn = new Vector3(0.5f, 120f, 0.5f);
+        Facing = -Vector3.UnitZ;
+        Camera = 0;
+        Looking = false;
+        Sprinting = 0f;
+    }
+
+    // How fast it goes up in water: pulled down gently and held up while Jump is, a hard landing in it
+    // slowed quickly rather than at once, and against a ledge with Jump held, up and out over it.
+    private static float Swim(in Player who, bool jump, float step)
+    {
+        float up = who.Velocity.Y - (who.WaterGravity * step) + (jump ? who.SwimStrength * step : 0f);
+        if (up < -who.SinkSpeed)
+        {
+            up += (-who.SinkSpeed - up) * (1f - MathF.Exp(-8f * step));
+        }
+
+        up = MathF.Min(up, who.SwimUpSpeed);
+        return jump && who.Blocked ? MathF.Max(up, who.ClimbOut) : up;
     }
 
     /// <summary>Whether the block at (x, y, z) overlaps the player's body.</summary>
@@ -255,6 +320,8 @@ public static class Players
         {
             who.Velocity.Z = 0f;
         }
+
+        who.Blocked = across != by.X || along != by.Z;
 
         who.Current = at;
     }

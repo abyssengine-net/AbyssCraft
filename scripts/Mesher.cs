@@ -164,8 +164,8 @@ public static class Mesher
     // How much light reaches a corner with none, one, two or three of the blocks around it filled.
     private static readonly float[] Occlusion = [0.42f, 0.6f, 0.8f, 1f];
 
-    // A water surface, a little below its block's top, when no water stands on it.
-    private const float WaterTop = 0.875f;
+    /// <summary>How high in its block a water surface is when no water stands on it: a little below its top.</summary>
+    public const float WaterTop = 0.875f;
 
     // The six faces: normal, then the corner the quad starts at and the two directions it spans,
     // across (the texture's right) and up (the texture's top), whose cross product is the normal.

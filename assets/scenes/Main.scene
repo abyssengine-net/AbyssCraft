@@ -21,10 +21,13 @@
       },
       "components": {
         "Camera3d": {},
+        "Tonemapping": {
+          "": "None"
+        },
         "AudioListener": {},
         "PlayerEyes": {},
         "AmbientLight": {
-          "brightness": 700
+          "brightness": 500
         },
         "UiDocument": {
           "document": {
@@ -46,6 +49,7 @@
       },
       "components": {
         "DirectionalLight": {
+          "illuminance": 2000,
           "shadow_maps_enabled": 1
         }
       }

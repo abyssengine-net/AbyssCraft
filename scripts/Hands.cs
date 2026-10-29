@@ -49,6 +49,8 @@ public static class Hands
     /// <summary>Makes the outline the looked-at block is shown by: its twelve edges, dark, hidden until there is one.</summary>
     public static void Start(World world)
     {
+        // As a game on its own starts, whatever the editor's last play left here.
+        (s_shown, s_breaking, s_placing, s_breakWait, s_placeWait, Selected, Looked) = (false, false, false, 0f, 0f, 0, null);
         MeshId edges = world.CreateMesh(Outline().Data);
         MaterialSpec dark = MaterialSpec.Colored(0.03f, 0.03f, 0.04f);
         dark.Unlit = 1;
@@ -117,6 +119,7 @@ public static class Hands
         }
 
         streamer.SetBlock(at.X, at.Y, at.Z, Block.Air);
+        Sea.Opened(at.X, at.Y, at.Z);
         if (Blocks.Of(streamer.BlockAt(at.X, at.Y + 1, at.Z)).Shape == BlockShape.Cross)
         {
             streamer.SetBlock(at.X, at.Y + 1, at.Z, Block.Air);
