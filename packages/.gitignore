@@ -1,0 +1,10 @@
+# Written whole by the AbyssEngine editor as the game's packages change: a line added here is
+# lost. Put rules of your own in the game's .gitignore.
+
+# The project each build writes beside a package's manifest.
+/*/*.csproj
+
+# The engine's packages as they were installed: settings/packages.json lists them, and every
+# build puts them back from the registry. A package with a file changed is kept in git.
+/abyss.physics2d/
+/abyss.physics3d/

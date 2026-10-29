@@ -1,0 +1,14 @@
+{
+  "version": 3,
+  "guid": "d80fac60483c4184b1b564eaa998a1e6",
+  "import": {
+    "filter": "point",
+    "wrap": "clamp",
+    "mipmaps": "off",
+    "compression": "uncompressed"
+  },
+  "address": "blocks/bedrock.png",
+  "labels": [
+    "blocks"
+  ]
+}

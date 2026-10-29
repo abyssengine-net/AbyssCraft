@@ -1,0 +1,14 @@
+{
+  "version": 3,
+  "guid": "04fdcfcd1996402ebb8462265e2d4021",
+  "import": {
+    "filter": "point",
+    "wrap": "clamp",
+    "mipmaps": "off",
+    "compression": "uncompressed"
+  },
+  "address": "blocks/snow.png",
+  "labels": [
+    "blocks"
+  ]
+}

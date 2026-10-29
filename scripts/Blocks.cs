@@ -1,0 +1,144 @@
+using Abyss.Core;
+
+namespace AbyssCraft;
+
+/// <summary>Every kind of block, as a chunk stores it: two bytes a block.</summary>
+public enum Block : ushort
+{
+    Air,
+    Stone,
+    Cobblestone,
+    Dirt,
+    Grass,
+    SnowGrass,
+    Sand,
+    Sandstone,
+    Gravel,
+    Bedrock,
+    Log,
+    Planks,
+    Leaves,
+    Water,
+    CoalOre,
+    IronOre,
+    GoldOre,
+    Snow,
+    Ice,
+    Cactus,
+    TallGrass,
+    FlowerRed,
+    FlowerYellow,
+    Glass,
+    Bricks,
+}
+
+/// <summary>How a block is drawn: nothing, a cube, or two crossed planes, as a plant is.</summary>
+public enum BlockShape : byte
+{
+    None,
+    Cube,
+    Cross,
+}
+
+/// <summary>Which of the three terrain materials draws a block.</summary>
+public enum BlockLayer : byte
+{
+    /// <summary>Opaque.</summary>
+    Solid,
+
+    /// <summary>Cut out where its texture is clear: leaves, plants, glass.</summary>
+    Cutout,
+
+    /// <summary>See-through, sorted: water.</summary>
+    Water,
+}
+
+/// <summary>What a kind of block is: its textures, its shape and how it meets its neighbors.</summary>
+/// <param name="Id">The block.</param>
+/// <param name="Name">What a player calls it.</param>
+/// <param name="Top">Its top's texture; none for air.</param>
+/// <param name="Side">Its four sides' texture.</param>
+/// <param name="Bottom">Its bottom's texture.</param>
+/// <param name="Shape">How it is drawn.</param>
+/// <param name="Layer">Which material draws it.</param>
+/// <param name="Solid">Whether a player and a ray stop at it.</param>
+/// <param name="Opaque">Whether it hides the faces of the blocks beside it.</param>
+public sealed record BlockKind(Block Id, string Name, ImageAddress? Top, ImageAddress? Side, ImageAddress? Bottom, BlockShape Shape, BlockLayer Layer, bool Solid, bool Opaque)
+{
+    /// <summary>Whether a face of this block is drawn toward <paramref name="neighbor"/>.</summary>
+    public bool ShowsFaceTo(BlockKind neighbor)
+    {
+        if (neighbor.Opaque)
+        {
+            return false;
+        }
+
+        // Water against water, and glass against glass, are one body with no face between.
+        return !(neighbor.Id == Id && Id is Block.Water or Block.Glass);
+    }
+}
+
+/// <summary>The table of every kind of block.</summary>
+public static class Blocks
+{
+    private static readonly BlockKind[] Table = Build();
+
+    /// <summary>Every kind, by its <see cref="Block"/> number.</summary>
+    public static IReadOnlyList<BlockKind> All => Table;
+
+    /// <summary>What a block is.</summary>
+    public static BlockKind Of(Block block) => Table[(int)block];
+
+    /// <summary>Every texture the blocks name, each once.</summary>
+    public static IEnumerable<ImageAddress> Textures =>
+        Table.SelectMany(kind => new[] { kind.Top, kind.Side, kind.Bottom }).OfType<ImageAddress>().DistinctBy(texture => texture.Address);
+
+    private static BlockKind[] Build()
+    {
+        BlockKind Cube(Block id, string name, ImageAddress all, BlockLayer layer = BlockLayer.Solid, bool opaque = true) =>
+            new(id, name, all, all, all, BlockShape.Cube, layer, Solid: true, opaque);
+        BlockKind Sided(Block id, string name, ImageAddress top, ImageAddress side, ImageAddress bottom) =>
+            new(id, name, top, side, bottom, BlockShape.Cube, BlockLayer.Solid, Solid: true, Opaque: true);
+        BlockKind Plant(Block id, string name, ImageAddress texture) =>
+            new(id, name, texture, texture, texture, BlockShape.Cross, BlockLayer.Cutout, Solid: false, Opaque: false);
+
+        BlockKind[] table =
+        [
+            new(Block.Air, "Air", null, null, null, BlockShape.None, BlockLayer.Solid, Solid: false, Opaque: false),
+            Cube(Block.Stone, "Stone", Addresses.Blocks.Stone),
+            Cube(Block.Cobblestone, "Cobblestone", Addresses.Blocks.Cobblestone),
+            Cube(Block.Dirt, "Dirt", Addresses.Blocks.Dirt),
+            Sided(Block.Grass, "Grass", Addresses.Blocks.GrassTop, Addresses.Blocks.GrassSide, Addresses.Blocks.Dirt),
+            Sided(Block.SnowGrass, "Snowy Grass", Addresses.Blocks.Snow, Addresses.Blocks.SnowGrassSide, Addresses.Blocks.Dirt),
+            Cube(Block.Sand, "Sand", Addresses.Blocks.Sand),
+            Sided(Block.Sandstone, "Sandstone", Addresses.Blocks.SandstoneTop, Addresses.Blocks.SandstoneSide, Addresses.Blocks.SandstoneTop),
+            Cube(Block.Gravel, "Gravel", Addresses.Blocks.Gravel),
+            Cube(Block.Bedrock, "Bedrock", Addresses.Blocks.Bedrock),
+            Sided(Block.Log, "Log", Addresses.Blocks.LogTop, Addresses.Blocks.LogSide, Addresses.Blocks.LogTop),
+            Cube(Block.Planks, "Planks", Addresses.Blocks.Planks),
+            Cube(Block.Leaves, "Leaves", Addresses.Blocks.Leaves, BlockLayer.Cutout, opaque: false),
+            new(Block.Water, "Water", Addresses.Blocks.Water, Addresses.Blocks.Water, Addresses.Blocks.Water, BlockShape.Cube, BlockLayer.Water, Solid: false, Opaque: false),
+            Cube(Block.CoalOre, "Coal Ore", Addresses.Blocks.CoalOre),
+            Cube(Block.IronOre, "Iron Ore", Addresses.Blocks.IronOre),
+            Cube(Block.GoldOre, "Gold Ore", Addresses.Blocks.GoldOre),
+            Cube(Block.Snow, "Snow", Addresses.Blocks.Snow),
+            Cube(Block.Ice, "Ice", Addresses.Blocks.Ice),
+            Sided(Block.Cactus, "Cactus", Addresses.Blocks.CactusTop, Addresses.Blocks.CactusSide, Addresses.Blocks.CactusTop),
+            Plant(Block.TallGrass, "Tall Grass", Addresses.Blocks.TallGrass),
+            Plant(Block.FlowerRed, "Poppy", Addresses.Blocks.FlowerRed),
+            Plant(Block.FlowerYellow, "Dandelion", Addresses.Blocks.FlowerYellow),
+            Cube(Block.Glass, "Glass", Addresses.Blocks.Glass, BlockLayer.Cutout, opaque: false),
+            Cube(Block.Bricks, "Bricks", Addresses.Blocks.Bricks),
+        ];
+
+        for (int i = 0; i < table.Length; i++)
+        {
+            if ((int)table[i].Id != i)
+            {
+                throw new InvalidOperationException($"{table[i].Id} is at {i} of the block table; it has to be at {(int)table[i].Id}.");
+            }
+        }
+
+        return table;
+    }
+}

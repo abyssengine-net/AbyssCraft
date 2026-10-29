@@ -1,0 +1,14 @@
+{
+  "version": 3,
+  "guid": "e7d94db7031e46e284ff07f7b900ad76",
+  "import": {
+    "filter": "point",
+    "wrap": "clamp",
+    "mipmaps": "off",
+    "compression": "uncompressed"
+  },
+  "address": "blocks/iron_ore.png",
+  "labels": [
+    "blocks"
+  ]
+}

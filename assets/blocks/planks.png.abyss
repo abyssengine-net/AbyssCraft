@@ -1,0 +1,14 @@
+{
+  "version": 3,
+  "guid": "a358ab2635044916b8de00d38f0e8d96",
+  "import": {
+    "filter": "point",
+    "wrap": "clamp",
+    "mipmaps": "off",
+    "compression": "uncompressed"
+  },
+  "address": "blocks/planks.png",
+  "labels": [
+    "blocks"
+  ]
+}

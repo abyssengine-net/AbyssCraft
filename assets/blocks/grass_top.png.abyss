@@ -1,0 +1,14 @@
+{
+  "version": 3,
+  "guid": "59e49699c39e439f9410013ad829e565",
+  "import": {
+    "filter": "point",
+    "wrap": "clamp",
+    "mipmaps": "off",
+    "compression": "uncompressed"
+  },
+  "address": "blocks/grass_top.png",
+  "labels": [
+    "blocks"
+  ]
+}

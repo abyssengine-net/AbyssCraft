@@ -1,0 +1,710 @@
+// Draws AbyssCraft's block textures: 16 by 16 pixel art, four shades a material, marks in clusters
+// so each pixel reads at a glance. Run it in the tools folder: `cd tools`, `dotnet run BlockTextures.cs`
+// (in the game's own folder `dotnet run` runs the game). It writes assets/blocks/<name>.png and, for
+// a texture that has none yet, its sidecar: imported uncompressed and point-filtered, addressable,
+// labeled "blocks", which the game builds its atlas from. A texture painted by hand afterwards is
+// kept: pass --force to draw over every one.
+
+using System.IO.Compression;
+using static Palettes;
+
+const int Size = 16;
+
+// The game's folder: the nearest above here holding settings/project.json.
+string game = Directory.GetCurrentDirectory();
+while (!File.Exists(Path.Combine(game, "settings", "project.json")))
+{
+    game = Path.GetDirectoryName(game) ?? throw new InvalidOperationException("Run it inside the game's folder.");
+}
+
+string folder = Path.Combine(game, "assets", "blocks");
+bool force = args.Contains("--force");
+Directory.CreateDirectory(folder);
+
+var tiles = new (string Name, Func<Rgba[]> Draw)[]
+{
+    ("stone", Stone),
+    ("cobblestone", Cobblestone),
+    ("dirt", Dirt),
+    ("grass_top", GrassTop),
+    ("grass_side", () => GrassSide(Grass)),
+    ("snow_grass_side", () => GrassSide(SnowRamp)),
+    ("sand", Sand),
+    ("sandstone_side", SandstoneSide),
+    ("sandstone_top", SandstoneTop),
+    ("gravel", Gravel),
+    ("bedrock", Bedrock),
+    ("log_side", LogSide),
+    ("log_top", LogTop),
+    ("planks", Planks),
+    ("leaves", Leaves),
+    ("water", Water),
+    ("coal_ore", () => Ore(Coal, 11)),
+    ("iron_ore", () => Ore(Iron, 12)),
+    ("gold_ore", () => Ore(Gold, 13)),
+    ("snow", Snow),
+    ("ice", Ice),
+    ("cactus_side", CactusSide),
+    ("cactus_top", CactusTop),
+    ("tall_grass", TallGrass),
+    ("flower_red", () => Flower(Red)),
+    ("flower_yellow", () => Flower(Yellow)),
+    ("glass", Glass),
+    ("bricks", Bricks),
+};
+
+int written = 0;
+foreach ((string name, Func<Rgba[]> draw) in tiles)
+{
+    string png = Path.Combine(folder, name + ".png");
+    if (!force && File.Exists(png))
+    {
+        continue;
+    }
+
+    File.WriteAllBytes(png, Png.Encode(draw(), Size, Size));
+    written++;
+    string sidecar = png + ".abyss";
+    if (!File.Exists(sidecar))
+    {
+        File.WriteAllText(sidecar, $$"""
+            {
+              "version": 3,
+              "guid": "{{Guid.NewGuid():N}}",
+              "import": {
+                "filter": "point",
+                "wrap": "clamp",
+                "mipmaps": "off",
+                "compression": "uncompressed"
+              },
+              "address": "blocks/{{name}}.png",
+              "labels": [
+                "blocks"
+              ]
+            }
+            """);
+    }
+}
+
+Console.WriteLine($"{written} of {tiles.Length} textures drawn into {folder}");
+
+
+
+// ---------------------------------------------------------------------------------------------
+// Tiles
+// ---------------------------------------------------------------------------------------------
+
+static Rgba[] Stone()
+{
+    Rgba[] p = Fill(StoneRamp[2]);
+    Speckle(p, StoneRamp, 1, seed: 1, cells: 2);
+    // A few short dark cracks and light chips, readable at a glance.
+    Stroke(p, StoneRamp[0], (2, 3), (4, 4), (5, 4));
+    Stroke(p, StoneRamp[0], (10, 1), (11, 2), (11, 3));
+    Stroke(p, StoneRamp[0], (7, 11), (8, 11), (9, 12));
+    Stroke(p, StoneRamp[0], (13, 8), (14, 9));
+    Stroke(p, StoneRamp[3], (3, 9), (4, 9));
+    Stroke(p, StoneRamp[3], (12, 13), (13, 13));
+    Stroke(p, StoneRamp[3], (8, 6));
+    return p;
+}
+
+static Rgba[] Cobblestone()
+{
+    // Stones as cells of a grid jittered by a hash, each its own shade, mortar where cells meet.
+    Rgba[] p = new Rgba[Size * Size];
+    (int X, int Y)[] centers = [.. Enumerable.Range(0, 9).Select(i => (2 + (i % 3 * 5) + (int)(Hash(i, 0, 7) % 3), 2 + (i / 3 * 5) + (int)(Hash(i, 1, 7) % 3)))];
+    for (int y = 0; y < Size; y++)
+    {
+        for (int x = 0; x < Size; x++)
+        {
+            int nearest = 0, second = 0;
+            int best = int.MaxValue, next = int.MaxValue;
+            for (int i = 0; i < centers.Length; i++)
+            {
+                int dx = Math.Min(Math.Abs(x - centers[i].X), Size - Math.Abs(x - centers[i].X));
+                int dy = Math.Min(Math.Abs(y - centers[i].Y), Size - Math.Abs(y - centers[i].Y));
+                int d = (dx * dx) + (dy * dy);
+                if (d < best) { (next, second) = (best, nearest); (best, nearest) = (d, i); }
+                else if (d < next) { (next, second) = (d, i); }
+            }
+
+            bool edge = next - best <= 3;
+            int shade = edge ? 0 : 1 + (int)(Hash(nearest, 3, 7) % 3);
+            p[(y * Size) + x] = StoneRamp[shade];
+            _ = second;
+        }
+    }
+
+    // A highlight at each stone's top left.
+    foreach ((int cx, int cy) in centers)
+    {
+        Set(p, cx - 1, cy - 1, StoneRamp[3]);
+    }
+
+    return p;
+}
+
+static Rgba[] Dirt()
+{
+    Rgba[] p = Fill(DirtRamp[2]);
+    Speckle(p, DirtRamp, 1, seed: 2, cells: 2);
+    Dots(p, DirtRamp[3], seed: 3, count: 7, length: 2);
+    Dots(p, DirtRamp[0], seed: 4, count: 6, length: 1);
+    return p;
+}
+
+static Rgba[] GrassTop()
+{
+    Rgba[] p = Fill(Grass[2]);
+    Speckle(p, Grass, 1, seed: 5, cells: 1, share: 0.35);
+    // Blades: short light and dark upright strokes.
+    for (int i = 0; i < 14; i++)
+    {
+        int x = (int)(Hash(i, 0, 6) % Size), y = (int)(Hash(i, 1, 6) % Size);
+        Rgba blade = i % 3 == 0 ? Grass[0] : Grass[3];
+        Set(p, x, y, blade);
+        Set(p, x, y + 1, blade);
+    }
+
+    return p;
+}
+
+static Rgba[] GrassSide(Rgba[] top)
+{
+    Rgba[] p = Dirt();
+    for (int x = 0; x < Size; x++)
+    {
+        // The top three rows green, then a drip of one to three more.
+        int drip = 3 + (int)(Hash(x, 0, 8) % 3) - (x % 4 == 0 ? 1 : 0);
+        for (int y = 0; y < drip; y++)
+        {
+            int shade = y == 0 ? 3 : y == drip - 1 ? 1 : 2;
+            if (y == 1 && Hash(x, y, 9) % 4 == 0) shade = 3;
+            Set(p, x, y, top[shade]);
+        }
+
+        // A dark lip under the drip, so the edge reads.
+        if (Hash(x, 1, 10) % 3 == 0) Set(p, x, drip, top[0]);
+    }
+
+    return p;
+}
+
+static Rgba[] Sand()
+{
+    Rgba[] p = Fill(SandRamp[2]);
+    Speckle(p, SandRamp, 1, seed: 11, cells: 1, share: 0.22);
+    Dots(p, SandRamp[3], seed: 12, count: 10, length: 1);
+    Dots(p, SandRamp[0], seed: 13, count: 5, length: 1);
+    return p;
+}
+
+static Rgba[] SandstoneSide()
+{
+    Rgba[] p = Fill(SandRamp[2]);
+    for (int x = 0; x < Size; x++)
+    {
+        Set(p, x, 0, SandRamp[3]);
+        Set(p, x, 1, SandRamp[3]);
+        Set(p, x, 2, SandRamp[1]);
+        Set(p, x, 9, SandRamp[1]);
+        Set(p, x, 14, SandRamp[1]);
+        Set(p, x, 15, SandRamp[0]);
+    }
+
+    Dots(p, SandRamp[1], seed: 14, count: 6, length: 2, top: 3, bottom: 8);
+    Dots(p, SandRamp[3], seed: 15, count: 4, length: 1, top: 10, bottom: 13);
+    return p;
+}
+
+static Rgba[] SandstoneTop()
+{
+    Rgba[] p = Fill(SandRamp[2]);
+    Speckle(p, SandRamp, 3, seed: 16, cells: 2, share: 0.2);
+    Frame(p, SandRamp[1]);
+    return p;
+}
+
+static Rgba[] Gravel()
+{
+    Rgba[] p = Fill(StoneRamp[1]);
+    // Pebbles of three by two, each its own shade, a dark pixel under each.
+    for (int y = 0; y < Size; y += 3)
+    {
+        for (int x = (y / 3 % 2) * 2; x < Size; x += 4)
+        {
+            Rgba[] ramp = Hash(x, y, 17) % 4 == 0 ? DirtRamp : StoneRamp;
+            Rgba shade = ramp[1 + (int)(Hash(x, y, 18) % 3)];
+            for (int dy = 0; dy < 2; dy++)
+            {
+                for (int dx = 0; dx < 3; dx++)
+                {
+                    Set(p, x + dx, y + dy, shade);
+                }
+            }
+
+            Set(p, x + 1, y + 2, StoneRamp[0]);
+            Set(p, x, y, ramp[3]);
+        }
+    }
+
+    return p;
+}
+
+static Rgba[] Bedrock()
+{
+    Rgba[] ramp = Palettes.Ramp(0x141416, 0x26262a, 0x3d3d43, 0x5c5c63);
+    Rgba[] p = Fill(ramp[1]);
+    Speckle(p, ramp, 0, seed: 19, cells: 2, share: 0.35);
+    Speckle(p, ramp, 2, seed: 20, cells: 2, share: 0.25);
+    Dots(p, ramp[3], seed: 21, count: 5, length: 2);
+    return p;
+}
+
+static Rgba[] LogSide()
+{
+    Rgba[] p = new Rgba[Size * Size];
+    for (int x = 0; x < Size; x++)
+    {
+        // Grooves every few columns, the bark between them lighter in the middle.
+        bool groove = x % 4 == 0;
+        for (int y = 0; y < Size; y++)
+        {
+            int shade = groove ? 0 : x % 4 == 2 ? 3 : 2;
+            if (!groove && Hash(x, y / 3, 22) % 5 == 0) shade = 1;
+            if (groove && Hash(x, y, 23) % 6 == 0) shade = 1;
+            p[(y * Size) + x] = BarkRamp[shade];
+        }
+    }
+
+    return p;
+}
+
+static Rgba[] LogTop()
+{
+    Rgba[] p = new Rgba[Size * Size];
+    for (int y = 0; y < Size; y++)
+    {
+        for (int x = 0; x < Size; x++)
+        {
+            float dx = x - 7.5f, dy = y - 7.5f;
+            float r = MathF.Max(MathF.Abs(dx), MathF.Abs(dy)) * 0.7f + (MathF.Sqrt((dx * dx) + (dy * dy)) * 0.3f);
+            bool bark = x == 0 || y == 0 || x == Size - 1 || y == Size - 1;
+            p[(y * Size) + x] = bark ? BarkRamp[Hash(x, y, 24) % 3 == 0 ? 1 : 2] : WoodRamp[(int)r % 2 == 0 ? 3 : 1];
+        }
+    }
+
+    Set(p, 7, 7, WoodRamp[0]);
+    Set(p, 8, 8, WoodRamp[0]);
+    return p;
+}
+
+static Rgba[] Planks()
+{
+    Rgba[] p = new Rgba[Size * Size];
+    for (int board = 0; board < 4; board++)
+    {
+        int shade = 1 + (int)(Hash(board, 0, 25) % 3);
+        int seam = (int)(Hash(board, 1, 25) % 12) + 2;
+        for (int y = board * 4; y < (board * 4) + 4; y++)
+        {
+            for (int x = 0; x < Size; x++)
+            {
+                bool gap = y == (board * 4) + 3 || (x == seam && board % 2 == 0) || (x == (seam + 8) % Size && board % 2 == 1);
+                int s = gap ? 0 : shade;
+                if (!gap && Hash(x / 3, y, 26) % 7 == 0) s = Math.Max(1, shade - 1);
+                p[(y * Size) + x] = PlankRamp[s];
+            }
+        }
+    }
+
+    return p;
+}
+
+static Rgba[] Leaves()
+{
+    Rgba[] p = Fill(LeafRamp[2]);
+    Speckle(p, LeafRamp, 1, seed: 27, cells: 1, share: 0.4);
+    Speckle(p, LeafRamp, 3, seed: 28, cells: 1, share: 0.15);
+    Speckle(p, LeafRamp, 0, seed: 29, cells: 1, share: 0.12);
+    // Holes to see through, in clusters, so the cut-out reads as foliage.
+    for (int i = 0; i < 9; i++)
+    {
+        int x = (int)(Hash(i, 0, 30) % Size), y = (int)(Hash(i, 1, 30) % Size);
+        Set(p, x, y, Rgba.Clear);
+        if (i % 2 == 0) Set(p, x + 1, y, Rgba.Clear);
+        if (i % 3 == 0) Set(p, x, y + 1, Rgba.Clear);
+    }
+
+    return p;
+}
+
+static Rgba[] Water()
+{
+    Rgba[] p = Fill(WaterRamp[1]);
+    Speckle(p, WaterRamp, 2, seed: 31, cells: 2, share: 0.3);
+    // Ripples: short light strokes across.
+    for (int i = 0; i < 6; i++)
+    {
+        int x = (int)(Hash(i, 0, 32) % 12), y = (int)(Hash(i, 1, 32) % Size);
+        for (int dx = 0; dx < 3 + (i % 2); dx++) Set(p, x + dx, y, WaterRamp[3]);
+    }
+
+    return p;
+}
+
+static Rgba[] Ore(Rgba[] mineral, int seed)
+{
+    Rgba[] p = Stone();
+    // Four clusters, each a small diamond of the mineral with a light pixel.
+    for (int i = 0; i < 4; i++)
+    {
+        int x = 2 + (int)(Hash(i, 0, seed) % 11), y = 2 + (int)(Hash(i, 1, seed) % 11);
+        Set(p, x, y, mineral[1]);
+        Set(p, x + 1, y, mineral[2]);
+        Set(p, x, y + 1, mineral[0]);
+        Set(p, x + 1, y + 1, mineral[1]);
+        Set(p, x - 1, y + 1, mineral[2]);
+        Set(p, x + 1, y - 1, mineral[3]);
+    }
+
+    return p;
+}
+
+static Rgba[] Snow()
+{
+    Rgba[] p = Fill(SnowRamp[2]);
+    Speckle(p, SnowRamp, 3, seed: 33, cells: 2, share: 0.3);
+    Dots(p, SnowRamp[1], seed: 34, count: 8, length: 1);
+    Dots(p, SnowRamp[0], seed: 35, count: 3, length: 1);
+    return p;
+}
+
+static Rgba[] Ice()
+{
+    Rgba[] p = Fill(IceRamp[1]);
+    Speckle(p, IceRamp, 2, seed: 36, cells: 2, share: 0.35);
+    // Diagonal glints.
+    for (int i = 0; i < 3; i++)
+    {
+        int x = 2 + (i * 5), y = 3 + (i * 4 % 9);
+        for (int d = 0; d < 4; d++) Set(p, x + d, y - d, IceRamp[3]);
+    }
+
+    Frame(p, IceRamp[0], every: 3);
+    return p;
+}
+
+static Rgba[] CactusSide()
+{
+    Rgba[] p = new Rgba[Size * Size];
+    for (int x = 0; x < Size; x++)
+    {
+        int shade = x is 0 or 15 ? 0 : x % 5 == 2 ? 3 : x % 5 == 0 ? 1 : 2;
+        for (int y = 0; y < Size; y++) p[(y * Size) + x] = CactusRamp[shade];
+    }
+
+    Rgba spine = Rgba.Hex(0xe8e6b0);
+    for (int y = 1; y < Size; y += 4)
+    {
+        Set(p, 2, y, spine);
+        Set(p, 7, y + 2, spine);
+        Set(p, 12, y, spine);
+    }
+
+    return p;
+}
+
+static Rgba[] CactusTop()
+{
+    Rgba[] p = Fill(CactusRamp[2]);
+    Frame(p, CactusRamp[0]);
+    for (int i = 3; i < 13; i++)
+    {
+        Set(p, i, 7, CactusRamp[3]);
+        Set(p, 7, i, CactusRamp[3]);
+    }
+
+    Set(p, 7, 7, CactusRamp[1]);
+    return p;
+}
+
+static Rgba[] TallGrass()
+{
+    Rgba[] p = Fill(Rgba.Clear);
+    // Blades rising from the bottom, leaning a little, each two shades.
+    int[] roots = [1, 3, 5, 6, 8, 10, 11, 13, 14];
+    foreach (int root in roots)
+    {
+        int height = 6 + (int)(Hash(root, 0, 37) % 9);
+        int lean = (int)(Hash(root, 1, 37) % 3) - 1;
+        for (int h = 0; h < height; h++)
+        {
+            int x = root + (h > height / 2 ? lean : 0);
+            Set(p, x, Size - 1 - h, Grass[h < 3 ? 1 : h > height - 3 ? 3 : 2]);
+        }
+    }
+
+    return p;
+}
+
+static Rgba[] Flower(Rgba[] petals)
+{
+    Rgba[] p = Fill(Rgba.Clear);
+    for (int y = 7; y < Size; y++) Set(p, 7, y, Grass[1]);
+    Set(p, 6, 11, Grass[2]);
+    Set(p, 5, 10, Grass[2]);
+    Set(p, 8, 12, Grass[2]);
+    Set(p, 9, 11, Grass[2]);
+    // Petals round a center.
+    (int X, int Y)[] petal = [(7, 3), (6, 4), (8, 4), (5, 5), (9, 5), (6, 6), (8, 6), (7, 7)];
+    foreach ((int x, int y) in petal) Set(p, x, y, petals[2]);
+    Set(p, 6, 5, petals[1]);
+    Set(p, 8, 5, petals[1]);
+    Set(p, 7, 4, petals[3]);
+    Set(p, 7, 5, Rgba.Hex(0xf6e7a1));
+    Set(p, 7, 6, petals[0]);
+    return p;
+}
+
+static Rgba[] Glass()
+{
+    Rgba[] p = Fill(Rgba.Clear);
+    Rgba frame = Rgba.Hex(0xd4ecf4);
+    Rgba shade = Rgba.Hex(0x9cc4d4);
+    for (int i = 0; i < Size; i++)
+    {
+        Set(p, i, 0, frame);
+        Set(p, 0, i, frame);
+        Set(p, i, Size - 1, shade);
+        Set(p, Size - 1, i, shade);
+    }
+
+    // Glints across the pane.
+    for (int d = 0; d < 4; d++)
+    {
+        Set(p, 3 + d, 6 - d, frame with { A = 200 });
+        Set(p, 9 + d, 13 - d, frame with { A = 200 });
+    }
+
+    Set(p, 11, 11, frame with { A = 200 });
+    return p;
+}
+
+static Rgba[] Bricks()
+{
+    Rgba mortar = Rgba.Hex(0xb5ada2);
+    Rgba[] p = Fill(mortar);
+    for (int row = 0; row < 4; row++)
+    {
+        int offset = row % 2 == 0 ? 0 : 4;
+        for (int brick = -1; brick < 2; brick++)
+        {
+            int left = offset + (brick * 8);
+            int shade = 1 + (int)(Hash(row, brick + 1, 38) % 3);
+            for (int y = (row * 4) + 1; y < (row * 4) + 4; y++)
+            {
+                for (int x = left + 1; x < left + 8; x++)
+                {
+                    if (x is >= 0 and < Size)
+                    {
+                        int s = y == (row * 4) + 1 && x == left + 1 ? 3 : y == (row * 4) + 3 ? shade - 1 : shade;
+                        Set(p, x, y, BrickRamp[Math.Clamp(s, 0, 3)]);
+                    }
+                }
+            }
+        }
+    }
+
+    return p;
+}
+
+// ---------------------------------------------------------------------------------------------
+// Drawing
+// ---------------------------------------------------------------------------------------------
+
+static Rgba[] Fill(Rgba color)
+{
+    var p = new Rgba[Size * Size];
+    Array.Fill(p, color);
+    return p;
+}
+
+static void Set(Rgba[] p, int x, int y, Rgba color)
+{
+    if (x is >= 0 and < Size && y is >= 0 and < Size)
+    {
+        p[(y * Size) + x] = color;
+    }
+}
+
+static void Stroke(Rgba[] p, Rgba color, params (int X, int Y)[] points)
+{
+    foreach ((int x, int y) in points) Set(p, x, y, color);
+}
+
+// Patches of a ramp's shade over cells of `cells` pixels, a `share` of them: variation in clusters.
+static void Speckle(Rgba[] p, Rgba[] ramp, int shade, int seed, int cells, double share = 0.3)
+{
+    for (int y = 0; y < Size; y += cells)
+    {
+        for (int x = 0; x < Size; x += cells)
+        {
+            if (Hash(x, y, seed) % 1000 < share * 1000)
+            {
+                for (int dy = 0; dy < cells; dy++)
+                {
+                    for (int dx = 0; dx < cells; dx++)
+                    {
+                        // A cell's last pixel left out now and then, so patches are not squares.
+                        if (cells > 1 && dx == cells - 1 && dy == cells - 1 && Hash(x, y, seed + 1) % 2 == 0) continue;
+                        Set(p, x + dx, y + dy, ramp[shade]);
+                    }
+                }
+            }
+        }
+    }
+}
+
+// Short horizontal dots: pebbles, specks.
+static void Dots(Rgba[] p, Rgba color, int seed, int count, int length, int top = 0, int bottom = Size - 1)
+{
+    for (int i = 0; i < count; i++)
+    {
+        int x = (int)(Hash(i, 0, seed) % Size);
+        int y = top + (int)(Hash(i, 1, seed) % (uint)(bottom - top + 1));
+        for (int dx = 0; dx < length; dx++) Set(p, x + dx, y, color);
+    }
+}
+
+static void Frame(Rgba[] p, Rgba color, int every = 1)
+{
+    for (int i = 0; i < Size; i += every)
+    {
+        Set(p, i, 0, color);
+        Set(p, 0, i, color);
+        Set(p, i, Size - 1, color);
+        Set(p, Size - 1, i, color);
+    }
+}
+
+static uint Hash(int x, int y, int seed)
+{
+    uint h = Mix(Mix(Mix((uint)seed) ^ (uint)x) ^ (uint)y);
+    return h;
+
+    static uint Mix(uint value)
+    {
+        value ^= value >> 16;
+        value *= 0x7FEB352Du;
+        value ^= value >> 15;
+        value *= 0x846CA68Bu;
+        value ^= value >> 16;
+        return value;
+    }
+}
+
+readonly record struct Rgba(byte R, byte G, byte B, byte A)
+{
+    public static Rgba Clear => new(0, 0, 0, 0);
+
+    public static Rgba Hex(uint rgb) => new((byte)(rgb >> 16), (byte)(rgb >> 8), (byte)rgb, 255);
+}
+
+static class Png
+{
+    // A PNG of 8-bit RGBA, no filtering, one IDAT: as small a writer as the format allows.
+    public static byte[] Encode(Rgba[] pixels, int width, int height)
+    {
+        using var raw = new MemoryStream();
+        for (int y = 0; y < height; y++)
+        {
+            raw.WriteByte(0);
+            for (int x = 0; x < width; x++)
+            {
+                Rgba c = pixels[(y * width) + x];
+                raw.Write([c.R, c.G, c.B, c.A]);
+            }
+        }
+
+        using var compressed = new MemoryStream();
+        using (var zlib = new ZLibStream(compressed, CompressionLevel.SmallestSize, leaveOpen: true))
+        {
+            raw.Position = 0;
+            raw.CopyTo(zlib);
+        }
+
+        using var png = new MemoryStream();
+        png.Write([0x89, (byte)'P', (byte)'N', (byte)'G', 0x0D, 0x0A, 0x1A, 0x0A]);
+        byte[] header = new byte[13];
+        WriteBig(header, 0, (uint)width);
+        WriteBig(header, 4, (uint)height);
+        header[8] = 8;
+        header[9] = 6;
+        Chunk(png, "IHDR", header);
+        Chunk(png, "IDAT", compressed.ToArray());
+        Chunk(png, "IEND", []);
+        return png.ToArray();
+    }
+
+    private static void Chunk(Stream png, string type, byte[] data)
+    {
+        byte[] length = new byte[4];
+        WriteBig(length, 0, (uint)data.Length);
+        png.Write(length);
+        byte[] typed = [.. type.Select(c => (byte)c), .. data];
+        png.Write(typed);
+        byte[] crc = new byte[4];
+        WriteBig(crc, 0, Crc(typed));
+        png.Write(crc);
+    }
+
+    private static void WriteBig(byte[] into, int at, uint value)
+    {
+        into[at] = (byte)(value >> 24);
+        into[at + 1] = (byte)(value >> 16);
+        into[at + 2] = (byte)(value >> 8);
+        into[at + 3] = (byte)value;
+    }
+
+    private static uint Crc(byte[] data)
+    {
+        uint crc = 0xFFFFFFFFu;
+        foreach (byte b in data)
+        {
+            crc ^= b;
+            for (int k = 0; k < 8; k++)
+            {
+                crc = (crc & 1) != 0 ? (crc >> 1) ^ 0xEDB88320u : crc >> 1;
+            }
+        }
+
+        return ~crc;
+    }
+}
+
+// Four shades a material, dark to light.
+static class Palettes
+{
+    public static Rgba[] Ramp(params uint[] colors) => [.. colors.Select(Rgba.Hex)];
+
+    public static Rgba[] StoneRamp => Ramp(0x5c5d63, 0x6f7077, 0x82838a, 0x9a9ba2);
+    public static Rgba[] DirtRamp => Ramp(0x4f321d, 0x664127, 0x7b5032, 0x92623f);
+    public static Rgba[] Grass => Ramp(0x3a6421, 0x4a7c2b, 0x5c9435, 0x74ad44);
+    public static Rgba[] SnowRamp => Ramp(0xc3cfdb, 0xd9e2eb, 0xebf1f6, 0xffffff);
+    public static Rgba[] SandRamp => Ramp(0xbda26a, 0xcdb47c, 0xdcc58d, 0xe9d6a2);
+    public static Rgba[] BarkRamp => Ramp(0x3b2714, 0x50361d, 0x664627, 0x7a5631);
+    public static Rgba[] WoodRamp => Ramp(0x8b6534, 0xa47a42, 0xbb8f51, 0xcfa463);
+    public static Rgba[] PlankRamp => Ramp(0x6e4b26, 0x8a6033, 0xa17240, 0xb7864f);
+    public static Rgba[] LeafRamp => Ramp(0x24501a, 0x2f6621, 0x3c7d2a, 0x4f9636);
+    public static Rgba[] WaterRamp => Ramp(0x24479e, 0x2d58b6, 0x3769c9, 0x5487dd);
+    public static Rgba[] Coal => Ramp(0x18181b, 0x26262b, 0x3a3a41, 0x55555d);
+    public static Rgba[] Iron => Ramp(0x9a5e3a, 0xbd7f55, 0xd8a079, 0xecc4a2);
+    public static Rgba[] Gold => Ramp(0xb08417, 0xd8ac22, 0xf2d03e, 0xfff17f);
+    public static Rgba[] IceRamp => Ramp(0x7da8dc, 0x95bce6, 0xadcff0, 0xcbe3f8);
+    public static Rgba[] CactusRamp => Ramp(0x255e24, 0x2f752d, 0x3a8c38, 0x4ea64a);
+    public static Rgba[] Red => Ramp(0x8e1c22, 0xc0282d, 0xe2483e, 0xff7a62);
+    public static Rgba[] Yellow => Ramp(0xb98a12, 0xe0b41c, 0xf8d838, 0xfff27a);
+    public static Rgba[] BrickRamp => Ramp(0x6f2a1f, 0x8e3626, 0xa8432e, 0xc05a3d);
+}

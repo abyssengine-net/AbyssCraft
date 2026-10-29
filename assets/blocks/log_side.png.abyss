@@ -1,0 +1,14 @@
+{
+  "version": 3,
+  "guid": "832764ede2ef45dc87da485ef398eda3",
+  "import": {
+    "filter": "point",
+    "wrap": "clamp",
+    "mipmaps": "off",
+    "compression": "uncompressed"
+  },
+  "address": "blocks/log_side.png",
+  "labels": [
+    "blocks"
+  ]
+}

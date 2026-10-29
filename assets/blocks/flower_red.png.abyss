@@ -1,0 +1,14 @@
+{
+  "version": 3,
+  "guid": "7aceee4f553447bb80bb53565d01e8e5",
+  "import": {
+    "filter": "point",
+    "wrap": "clamp",
+    "mipmaps": "off",
+    "compression": "uncompressed"
+  },
+  "address": "blocks/flower_red.png",
+  "labels": [
+    "blocks"
+  ]
+}

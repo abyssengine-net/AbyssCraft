@@ -1,0 +1,14 @@
+{
+  "version": 3,
+  "guid": "f2a4cc87b6404beebeaa237a3d1401a9",
+  "import": {
+    "filter": "point",
+    "wrap": "clamp",
+    "mipmaps": "off",
+    "compression": "uncompressed"
+  },
+  "address": "blocks/ice.png",
+  "labels": [
+    "blocks"
+  ]
+}

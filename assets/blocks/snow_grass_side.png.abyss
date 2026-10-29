@@ -1,0 +1,14 @@
+{
+  "version": 3,
+  "guid": "93bc663b09a0445a8eed9ef863a67248",
+  "import": {
+    "filter": "point",
+    "wrap": "clamp",
+    "mipmaps": "off",
+    "compression": "uncompressed"
+  },
+  "address": "blocks/snow_grass_side.png",
+  "labels": [
+    "blocks"
+  ]
+}

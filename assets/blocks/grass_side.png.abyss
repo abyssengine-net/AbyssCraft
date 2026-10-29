@@ -1,0 +1,14 @@
+{
+  "version": 3,
+  "guid": "7d424c11c9bb4ebda700014fe58ff9ec",
+  "import": {
+    "filter": "point",
+    "wrap": "clamp",
+    "mipmaps": "off",
+    "compression": "uncompressed"
+  },
+  "address": "blocks/grass_side.png",
+  "labels": [
+    "blocks"
+  ]
+}

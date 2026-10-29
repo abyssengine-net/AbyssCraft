@@ -1,0 +1,14 @@
+{
+  "version": 3,
+  "guid": "32e0cf1c91524a9f95c88df1621e4d38",
+  "import": {
+    "filter": "point",
+    "wrap": "clamp",
+    "mipmaps": "off",
+    "compression": "uncompressed"
+  },
+  "address": "blocks/cobblestone.png",
+  "labels": [
+    "blocks"
+  ]
+}

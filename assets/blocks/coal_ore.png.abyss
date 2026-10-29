@@ -1,0 +1,14 @@
+{
+  "version": 3,
+  "guid": "b38017fca574412fba852a3a6db76a98",
+  "import": {
+    "filter": "point",
+    "wrap": "clamp",
+    "mipmaps": "off",
+    "compression": "uncompressed"
+  },
+  "address": "blocks/coal_ore.png",
+  "labels": [
+    "blocks"
+  ]
+}

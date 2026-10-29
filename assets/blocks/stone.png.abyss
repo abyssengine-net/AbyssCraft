@@ -1,0 +1,14 @@
+{
+  "version": 3,
+  "guid": "e5ca226035ff471682f336acb4952131",
+  "import": {
+    "filter": "point",
+    "wrap": "clamp",
+    "mipmaps": "off",
+    "compression": "uncompressed"
+  },
+  "address": "blocks/stone.png",
+  "labels": [
+    "blocks"
+  ]
+}

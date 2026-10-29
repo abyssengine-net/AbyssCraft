@@ -1,0 +1,14 @@
+{
+  "version": 3,
+  "guid": "c8b54e82b40649139cd875e5a4bf15bf",
+  "import": {
+    "filter": "point",
+    "wrap": "clamp",
+    "mipmaps": "off",
+    "compression": "uncompressed"
+  },
+  "address": "blocks/dirt.png",
+  "labels": [
+    "blocks"
+  ]
+}

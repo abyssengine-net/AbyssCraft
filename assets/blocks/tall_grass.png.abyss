@@ -1,0 +1,14 @@
+{
+  "version": 3,
+  "guid": "713735180382423d99369cfee8676d04",
+  "import": {
+    "filter": "point",
+    "wrap": "clamp",
+    "mipmaps": "off",
+    "compression": "uncompressed"
+  },
+  "address": "blocks/tall_grass.png",
+  "labels": [
+    "blocks"
+  ]
+}

@@ -1,0 +1,14 @@
+{
+  "version": 3,
+  "guid": "75f3fe2ff8b6434093abc415e90e9d22",
+  "import": {
+    "filter": "point",
+    "wrap": "clamp",
+    "mipmaps": "off",
+    "compression": "uncompressed"
+  },
+  "address": "blocks/cactus_top.png",
+  "labels": [
+    "blocks"
+  ]
+}

@@ -1,0 +1,14 @@
+{
+  "version": 3,
+  "guid": "ddb02bb80359426eba1d76c6c049b2f6",
+  "import": {
+    "filter": "point",
+    "wrap": "clamp",
+    "mipmaps": "off",
+    "compression": "uncompressed"
+  },
+  "address": "blocks/sandstone_side.png",
+  "labels": [
+    "blocks"
+  ]
+}

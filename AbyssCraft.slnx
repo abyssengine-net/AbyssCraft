@@ -1,0 +1,7 @@
+<Solution>
+  <Project Path="AbyssCraft.csproj" />
+  <Folder Name="/packages/">
+    <Project Path="packages/abyss.physics2d/Abyss.Physics2D.csproj" />
+    <Project Path="packages/abyss.physics3d/Abyss.Physics3D.csproj" />
+  </Folder>
+</Solution>

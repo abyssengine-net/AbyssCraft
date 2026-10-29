@@ -1,0 +1,14 @@
+{
+  "version": 3,
+  "guid": "d5d7f0c6485c4f97b1ee290755ace31d",
+  "import": {
+    "filter": "point",
+    "wrap": "clamp",
+    "mipmaps": "off",
+    "compression": "uncompressed"
+  },
+  "address": "blocks/gravel.png",
+  "labels": [
+    "blocks"
+  ]
+}

@@ -1,0 +1,14 @@
+{
+  "version": 3,
+  "guid": "ec364caa198e44949b4b113fca1f7afb",
+  "import": {
+    "filter": "point",
+    "wrap": "clamp",
+    "mipmaps": "off",
+    "compression": "uncompressed"
+  },
+  "address": "blocks/sand.png",
+  "labels": [
+    "blocks"
+  ]
+}

@@ -1,0 +1,14 @@
+{
+  "version": 3,
+  "guid": "b3fa101a2bac4dc9aabbf10d15741fac",
+  "import": {
+    "filter": "point",
+    "wrap": "clamp",
+    "mipmaps": "off",
+    "compression": "uncompressed"
+  },
+  "address": "blocks/gold_ore.png",
+  "labels": [
+    "blocks"
+  ]
+}

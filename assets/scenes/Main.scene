@@ -6,12 +6,15 @@
       "id": 175867709211908,
       "name": "Main Camera",
       "transform": {
-        "translation.y": 1,
-        "translation.z": 10
+        "translation.y": 120
       },
       "components": {
         "Camera3d": {},
-        "AudioListener": {}
+        "AudioListener": {},
+        "FlyCamera": {},
+        "AmbientLight": {
+          "brightness": 700
+        }
       }
     },
     {
