@@ -1,0 +1,34 @@
+{
+  "abyssScene": 9,
+  "assets": [],
+  "entities": [
+    {
+      "id": 175867709211908,
+      "name": "Main Camera",
+      "transform": {
+        "translation.y": 1,
+        "translation.z": 10
+      },
+      "components": {
+        "Camera3d": {},
+        "AudioListener": {}
+      }
+    },
+    {
+      "id": 82939100300890,
+      "name": "Directional Light",
+      "transform": {
+        "translation.y": 3,
+        "rotation.x": -0.4082179,
+        "rotation.y": 0.23456971,
+        "rotation.z": 0.10938165,
+        "rotation.w": 0.87542605
+      },
+      "components": {
+        "DirectionalLight": {
+          "shadow_maps_enabled": 1
+        }
+      }
+    }
+  ]
+}

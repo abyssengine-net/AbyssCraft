@@ -1,0 +1,14 @@
+# What .NET builds
+bin/
+obj/
+
+# The Cargo workspace a build writes beside the project, naming where the engine is on this
+# computer, and its lock. The editor keeps cache/, builds/ and the engine's packages out by
+# .gitignore files of their own.
+/Cargo.toml
+/Cargo.lock
+
+# Editors' own files
+.vs/
+.idea/
+*.user
