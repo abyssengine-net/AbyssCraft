@@ -150,8 +150,12 @@ public enum BodySoundKind
     Splash,
 }
 
-/// <summary>A sound the player's body made: a step, a landing or a splash, on <paramref name="Block"/> at <paramref name="At"/>, <paramref name="Loudness"/> as loud as one usually is.</summary>
-public readonly record struct BodySound(BodySoundKind Kind, Block Block, Vector3 At, float Loudness);
+/// <summary>
+/// A sound the player's body made: a step, a landing or a splash, on <paramref name="Block"/> at
+/// <paramref name="At"/>, <paramref name="Loudness"/> as loud as one usually is; a landing's
+/// <paramref name="Speed"/> how fast it came down, in meters a second.
+/// </summary>
+public readonly record struct BodySound(BodySoundKind Kind, Block Block, Vector3 At, float Loudness, float Speed = 0f);
 
 public static class Players
 {
@@ -458,7 +462,7 @@ public static class Players
         Block under = streamer.BlockAt((int)MathF.Floor(who.Current.X), (int)MathF.Floor(who.Current.Y - 0.05f), (int)MathF.Floor(who.Current.Z));
         if (!wasGround && falling < -5f)
         {
-            BodySounds.Enqueue(new BodySound(BodySoundKind.Landing, under, who.Current, Math.Clamp(-falling / 10f, 0.8f, 1.6f)));
+            BodySounds.Enqueue(new BodySound(BodySoundKind.Landing, under, who.Current, Math.Clamp(-falling / 10f, 0.8f, 1.6f), -falling));
             s_walked = 0f;
             return;
         }

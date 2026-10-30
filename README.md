@@ -30,7 +30,8 @@ the browser with it.
 - **Building**: dig blocks out, each taking as long as it is hard, cracking as it goes and dropping
   as an item to pick up, and place them, with a 36-slot inventory and a 9-slot hotbar.
 - **Sounds and particles**: every block breaks and is stepped on with a sound of what it is made of,
-  and flies apart into bits that are lit like the world around them.
+  and flies apart into bits that are lit like the world around them; a hard fall kicks up bits of
+  the ground landed on.
 - **Worlds and settings**: worlds are saved and loaded by name. View distance, field of view, mouse
   speed, VSync, a frame cap and fullscreen can be changed at any time.
 - **A debug screen** (F3): frame rate, position, the block looked at, the world's seed and the

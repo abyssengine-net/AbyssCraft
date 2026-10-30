@@ -240,6 +240,12 @@ public sealed class Game : IPlugin
                 {
                     Sounds.Stepped(world, made.Block, made.At, made.Loudness);
                 }
+
+                if (made.Kind == BodySoundKind.Landing)
+                {
+                    (int x, int y, int z) = ((int)MathF.Floor(made.At.X), (int)MathF.Floor(made.At.Y), (int)MathF.Floor(made.At.Z));
+                    Bits.Landed(world, made.Block, made.At, made.Speed, streamer.SkyLightAt(x, y, z));
+                }
             }
 
             world.Ui.Find<Hud>()?.Step(icons);
