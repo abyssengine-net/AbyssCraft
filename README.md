@@ -21,8 +21,8 @@ the browser with it.
 - **An endless world from a seed**: plains, forests, deserts, snowy taiga and mountains, with seas,
   beaches, trees, flowers and tall grass. Caves wind through the rock, with caverns deep down,
   veins of coal, iron and gold, and crystals glowing pale blue on the floors of the deepest.
-- **Water and ice**: the water's ripples drift as it moves, and ice shines in the sun and the
-  moonlight as the water does.
+- **Water and ice**: the water's ripples drift as it moves, its surface rises and falls with the
+  waves, and ice shines in the sun and the moonlight as the water does.
 - **Day and night**: a day lasts twenty minutes. The sun and the moon cross the sky, the stars come
   out at night, and clouds drift past overhead.
 - **Moving around**: walk, sprint, jump, crouch (which stops you walking off an edge), swim, and fly
@@ -98,7 +98,7 @@ the editor; the packages it uses, Physics 3D and Physics 2D, are restored from
 | --- | --- |
 | `assets/` | The block textures, sounds, menus and their styles, the font, the scene and the effects |
 | `scripts/` | The game's C#: terrain, meshing, lighting, the player, the inventory, menus and saves |
-| `shaders/` | The game's own WGSL shaders: the terrain, lit by the sky, fire and crystals; the sun, the stars and the clouds |
+| `shaders/` | The game's own WGSL shaders: the terrain and the water, with its waves, lit by the sky, fire and crystals; the sun, the stars and the clouds |
 | `settings/` | The project's settings: Player, the build, input, the interface and packages |
 | `tools/` | The programs that draw the block textures and make the sounds |
 

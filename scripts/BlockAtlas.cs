@@ -7,8 +7,9 @@ namespace AbyssCraft;
 /// Every block texture in one image, composed as the game starts, so all terrain is drawn with four
 /// materials: one image, and a draw call a section's layer rather than one a texture. Water is the
 /// one drawn from an image of its own, which moves (<see cref="Animations"/>). The four run the
-/// terrain's own shader (<c>shaders/terrain.wgsl</c>), which lights a face by the sky, fire and
-/// crystals as its corners say.
+/// terrain's own shaders, which light a face by the sky, fire and crystals as its corners say
+/// (<c>shaders/lighting.wgsl</c>): water's its own, whose surface rises and falls with waves
+/// (<c>shaders/water.wgsl</c>), and the rest <c>shaders/terrain.wgsl</c>.
 /// </summary>
 /// <remarks>
 /// <para>
@@ -233,9 +234,10 @@ public sealed class BlockAtlas
 
         // The terrain itself, on its own shader: Bevy's own surface's settings above are what an item
         // lying in the world is drawn with (Shaded).
-        ShaderId shader = world.LoadShader(Shaders.Terrain);
-        MaterialId Terrain(ImageId texture, AlphaKind alpha, bool bothSides, float roughness, float reflectance, float opacity = 1f)
+        ShaderId terrain = world.LoadShader(Shaders.Terrain);
+        MaterialId Terrain(ImageId texture, AlphaKind alpha, bool bothSides, float roughness, float reflectance, float opacity = 1f, ShaderId? runs = null)
         {
+            ShaderId shader = runs ?? terrain;
             MaterialId made = world.CreateMaterial(shader);
             world.SetTexture(made, "blocks", texture);
             world.SetAlphaMode(made, alpha);
@@ -258,7 +260,7 @@ public sealed class BlockAtlas
             specs,
             Terrain(image, AlphaKind.Opaque, bothSides: false, roughness: 1f, reflectance: 0.15f),
             Terrain(image, AlphaKind.Mask, bothSides: true, roughness: 1f, reflectance: 0.15f),
-            Terrain(new ImageId(water.BaseColorTexture), AlphaKind.Blend, bothSides: true, roughness: 0.25f, reflectance: 0.4f, opacity: water.Alpha),
+            Terrain(new ImageId(water.BaseColorTexture), AlphaKind.Blend, bothSides: true, roughness: 0.25f, reflectance: 0.4f, opacity: water.Alpha, runs: world.LoadShader(Shaders.Water)),
             Terrain(image, AlphaKind.Opaque, bothSides: false, roughness: 0.25f, reflectance: 0.4f),
             world.CreateMaterial(crack));
     }
