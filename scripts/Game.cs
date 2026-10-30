@@ -75,6 +75,7 @@ public sealed class Game : IPlugin
             Icons = icons;
             Hands.Start(world, atlas);
             Drops.Start(world, atlas);
+            Rockets.Start(world, atlas);
             Sky.Start(world);
             Clouds.Start(world);
             Sounds.Load(world);
@@ -252,6 +253,7 @@ public sealed class Game : IPlugin
             Sea.Step(streamer, world.Time.DeltaTime);
             Animations.Step(world, atlas, world.Time.DeltaTime);
             Drops.Step(world, streamer, world.Time.DeltaTime);
+            Rockets.Step(world, streamer, world.Time.DeltaTime);
 
             sinceSaved += world.Time.UnscaledDeltaTime;
             if (sinceSaved >= SaveEvery)

@@ -1,0 +1,14 @@
+{
+  "version": 3,
+  "guid": "6674cfe8c6ef4fcb820a497a6c7881cf",
+  "import": {
+    "filter": "point",
+    "wrap": "clamp",
+    "mipmaps": "off",
+    "compression": "uncompressed"
+  },
+  "address": "blocks/rocket.png",
+  "labels": [
+    "blocks"
+  ]
+}

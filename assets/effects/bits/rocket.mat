@@ -1,0 +1,16 @@
+{
+  "abyssMaterial": 2,
+  "ids": {
+    "base_color": "6674cfe8c6ef4fcb820a497a6c7881cf"
+  },
+  "shader": "standard",
+  "textures": {
+    "base_color": "blocks/rocket.png"
+  },
+  "values": {
+    "alpha_mode": "mask",
+    "alpha_cutoff": 0.5,
+    "perceptual_roughness": 1,
+    "reflectance": 0.15
+  }
+}

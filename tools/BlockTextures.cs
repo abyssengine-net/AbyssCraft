@@ -53,6 +53,7 @@ var tiles = new (string Name, Func<Rgba[]> Draw)[]
     ("flower_yellow", () => Flower(Yellow)),
     ("glass", Glass),
     ("bricks", Bricks),
+    ("rocket", Rocket),
 };
 
 // The ten stages a block cracks through as it is dug at (scripts/Hands.cs), drawn over it darkening
@@ -696,6 +697,31 @@ static Rgba[] Glass()
     }
 
     Set(p, 11, 11, frame with { A = 200 });
+    return p;
+}
+
+// A rocket standing up on nothing, as the hotbar shows it and as it flies (scripts/Rockets.cs): a
+// grey nose, a red body lit from the right with two white bands, dark fins out to each side and a
+// sooty nozzle.
+static Rgba[] Rocket()
+{
+    Rgba[] p = Fill(Rgba.Clear);
+    Rgba light = Rgba.Hex(0xe8e8e4), grey = Rgba.Hex(0xb4b4b0), dark = Rgba.Hex(0x7a1a16), shadow = Rgba.Hex(0x9a231d);
+    Rgba red = Rgba.Hex(0xc8322b), lit = Rgba.Hex(0xe2574a), band = Rgba.Hex(0xf2f2ee), soot = Rgba.Hex(0x4a4644);
+    Stroke(p, light, (7, 1), (8, 1));
+    Stroke(p, grey, (6, 2), (6, 3));
+    Stroke(p, light, (7, 2), (8, 2), (7, 3), (8, 3), (9, 2), (9, 3));
+    for (int y = 4; y <= 11; y++)
+    {
+        bool banded = y is 6 or 9;
+        Set(p, 6, y, banded ? grey : shadow);
+        Set(p, 7, y, banded ? band : red);
+        Set(p, 8, y, banded ? band : red);
+        Set(p, 9, y, banded ? band : lit);
+    }
+
+    Stroke(p, dark, (5, 9), (10, 9), (4, 10), (5, 10), (10, 10), (11, 10), (4, 11), (5, 11), (10, 11), (11, 11), (4, 12), (11, 12));
+    Stroke(p, soot, (7, 12), (8, 12), (6, 13), (7, 13), (8, 13), (9, 13));
     return p;
 }
 

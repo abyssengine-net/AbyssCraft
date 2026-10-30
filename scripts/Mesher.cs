@@ -276,7 +276,7 @@ public static class Mesher
 
     /// <summary>
     /// A block's item as it lies in the world (<see cref="Drops"/>): a cube <paramref name="size"/>
-    /// meters across round its middle, each face the block's, or a plant's two planes crossing, all
+    /// meters across round its middle, each face the block's, or a plant's or an item's two planes crossing, all
     /// lit as the open air is.
     /// </summary>
     public static MeshBuilder Item(BlockKind kind, BlockAtlas atlas, float size)
@@ -287,7 +287,7 @@ public static class Mesher
         Span<float> shades = stackalloc float[4];
         shades.Fill(1f);
         float half = size / 2f;
-        if (kind.Shape == BlockShape.Cross)
+        if (kind.Shape is BlockShape.Cross or BlockShape.Item)
         {
             Texture(atlas.Rect(kind.Side), uvs);
             ReadOnlySpan<float> first = [-half, -half, -half, half, -half, half, half, half, half, -half, half, -half];
@@ -353,6 +353,11 @@ public static class Mesher
                     }
 
                     BlockKind kind = Blocks.Of(block);
+                    if (kind.Shape == BlockShape.Item)
+                    {
+                        continue;
+                    }
+
                     MeshBuilder into = layers[(int)kind.Layer] ??= new MeshBuilder();
                     int localY = y - bottom;
                     if (kind.Shape == BlockShape.Cross)

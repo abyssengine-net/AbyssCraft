@@ -128,6 +128,13 @@ public static class Hands
             world.SetVisibility(s_outline, s_shown ? EntityVisibility.Visible : EntityVisibility.Hidden);
         }
 
+        // A rocket held is shot, not placed, whether a block is looked at or not.
+        if (Holding == Block.Rocket && s_placing && s_placeWait <= 0f && Inventory.TakeHeld())
+        {
+            Rockets.Fire(world, Players.Eye, Players.Facing);
+            s_placeWait = Rockets.FireEvery;
+        }
+
         if (Looked is not Target target)
         {
             s_dug = null;
@@ -254,10 +261,10 @@ public static class Hands
     }
 
     // The block held, against the side looked at, into air, water or a plant, and never into the
-    // player; one fewer held for it, and heard.
+    // player; one fewer held for it, and heard. An item, which is no block, is never placed.
     private static bool Place(World world, Streamer streamer, Target at)
     {
-        if (Holding == Block.Air)
+        if (Holding == Block.Air || Blocks.Of(Holding).Shape == BlockShape.Item)
         {
             return false;
         }

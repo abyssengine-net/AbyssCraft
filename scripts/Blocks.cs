@@ -2,7 +2,10 @@ using Abyss.Core;
 
 namespace AbyssCraft;
 
-/// <summary>Every kind of block, as a chunk stores it: two bytes a block.</summary>
+/// <summary>
+/// Every kind of block, as a chunk stores it, two bytes a block; and, after them, what the inventory
+/// holds that is never placed in the world: a rocket.
+/// </summary>
 public enum Block : ushort
 {
     Air,
@@ -30,14 +33,20 @@ public enum Block : ushort
     FlowerYellow,
     Glass,
     Bricks,
+
+    /// <summary>An item, not a block: shot from the hand, never placed (<see cref="Rockets"/>).</summary>
+    Rocket,
 }
 
-/// <summary>How a block is drawn: nothing, a cube, or two crossed planes, as a plant is.</summary>
+/// <summary>How a block is drawn: nothing, a cube, or two crossed planes, as a plant is; or not at all, an item that is never placed.</summary>
 public enum BlockShape : byte
 {
     None,
     Cube,
     Cross,
+
+    /// <summary>An item, never in the world: flat in the inventory, two crossed planes as it lies or flies.</summary>
+    Item,
 }
 
 /// <summary>Which of the four terrain materials draws a block.</summary>
@@ -175,6 +184,7 @@ public static class Blocks
             Plant(Block.FlowerYellow, "Dandelion", Addresses.Blocks.FlowerYellow),
             Cube(Block.Glass, "Glass", Addresses.Blocks.Glass, BlockLayer.Cutout, opaque: false),
             Cube(Block.Bricks, "Bricks", Addresses.Blocks.Bricks),
+            new(Block.Rocket, "Rocket", null, Addresses.Blocks.Rocket, null, BlockShape.Item, BlockLayer.Cutout, Solid: false, Opaque: false),
         ];
 
         for (int i = 0; i < table.Length; i++)

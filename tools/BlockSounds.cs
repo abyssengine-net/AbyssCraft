@@ -45,6 +45,9 @@ sounds.Add(("splash1", Splash));
 sounds.Add(("splash2", Splash));
 sounds.Add(("click", MenuClick));
 sounds.Add(("pickup", Pickup));
+sounds.Add(("launch", Launch));
+sounds.Add(("explosion1", Explosion));
+sounds.Add(("explosion2", Explosion));
 
 int written = 0;
 for (int i = 0; i < sounds.Count; i++)
@@ -185,6 +188,39 @@ static float[] Splash(Random random)
         Chirp(into, at, from, from * 1.6, 0.03, 0.012, 0.15 + (random.NextDouble() * 0.2));
     }
 
+    return into;
+}
+
+// A rocket fired: a pop, then a rushing hiss rising in pitch as it goes and falling away.
+static float[] Launch(Random random)
+{
+    float[] into = Buffer(0.7);
+    Thump(into, random, 120 * Vary(random, 0.1), 0.03, 0.5);
+
+    // The hiss's pitch rising: the noise through a low band fading out and a high one fading in.
+    Biquad low = Biquad.BandPass(1200, 0.9), high = Biquad.BandPass(3400, 0.9);
+    for (int i = 0; i < into.Length; i++)
+    {
+        double t = (double)i / Rate;
+        double envelope = Math.Min(1, t / 0.04) * Math.Exp(-t / 0.22);
+        double noise = (random.NextDouble() * 2) - 1;
+        double rise = Math.Min(1, t / 0.4);
+        into[i] += (float)(((low.Run(noise) * (1 - rise)) + (high.Run(noise) * rise)) * envelope * 0.9);
+    }
+
+    return into;
+}
+
+// An explosion: a deep boom falling in pitch, a roar of low noise dying over most of a second, and
+// debris crackling down after it.
+static float[] Explosion(Random random)
+{
+    float[] into = Buffer(1.6);
+    Thump(into, random, 55 * Vary(random, 0.1), 0.35, 1.2);
+    Click(into, random, 0, 0.8, Biquad.LowPass(3000, 0.7));
+    Noise(into, random, 0, 0.004, 0.45, 0.9, Biquad.LowPass(500 * Vary(random, 0.1), 0.7));
+    Noise(into, random, 0, 0.002, 0.12, 0.35, Biquad.BandPass(1400, 0.7));
+    Grains(into, random, 40, 0.15, 1.2, 0.002, 0.01, 0.06, 0.25, () => Biquad.BandPass(1800 * Vary(random, 0.4), 0.9));
     return into;
 }
 

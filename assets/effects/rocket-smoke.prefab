@@ -1,0 +1,108 @@
+{
+  "abyssScene": 9,
+  "assets": [],
+  "entities": [
+    {
+      "id": 268304127772101,
+      "name": "Rocket Smoke",
+      "transform": {},
+      "components": {
+        "ParticleEmitter": {
+          "duration": 5,
+          "looping": true,
+          "play_on_awake": true,
+          "start_lifetime": {
+            "RandomBetween": {
+              "min": 0.6,
+              "max": 1.1
+            }
+          },
+          "start_speed": {
+            "RandomBetween": {
+              "min": 0.1,
+              "max": 0.5
+            }
+          },
+          "start_size": {
+            "RandomBetween": {
+              "min": 0.18,
+              "max": 0.3
+            }
+          },
+          "gravity": {
+            "Constant": -0.04
+          },
+          "simulation_space": "World",
+          "max_particles": 300,
+          "rate_over_time": {
+            "Constant": 0
+          },
+          "rate_over_distance": {
+            "Constant": 5
+          },
+          "shape": {
+            "Sphere": {
+              "radius": 0.05,
+              "thickness": 1
+            }
+          },
+          "randomize_direction": 1,
+          "size_over_lifetime": {
+            "Curve": {
+              "keys": [
+                {
+                  "time": 0,
+                  "value": 0.6
+                },
+                {
+                  "time": 1,
+                  "value": 2.2
+                }
+              ]
+            }
+          },
+          "color_over_lifetime": {
+            "Gradient": {
+              "keys": [
+                {
+                  "time": 0,
+                  "color": {
+                    "Srgba": {
+                      "red": 1,
+                      "green": 0.78,
+                      "blue": 0.4,
+                      "alpha": 1
+                    }
+                  }
+                },
+                {
+                  "time": 0.15,
+                  "color": {
+                    "Srgba": {
+                      "red": 0.85,
+                      "green": 0.84,
+                      "blue": 0.82,
+                      "alpha": 0.75
+                    }
+                  }
+                },
+                {
+                  "time": 1,
+                  "color": {
+                    "Srgba": {
+                      "red": 0.65,
+                      "green": 0.65,
+                      "blue": 0.65,
+                      "alpha": 0
+                    }
+                  }
+                }
+              ]
+            }
+          },
+          "blending": "Alpha"
+        }
+      }
+    }
+  ]
+}

@@ -61,6 +61,11 @@ public sealed class Session
         {
             Inventory.Restore(player.Slots, player.Selected);
         }
+        else
+        {
+            // What a new world's player starts with.
+            Inventory.Add(Block.Rocket, Inventory.Most);
+        }
 
         Players.Arrive(Land(terrain), player);
         Drops.Clear(world);
@@ -92,6 +97,7 @@ public sealed class Session
         Streamer.Dispose();
         Hands.Hide(_world);
         Drops.Clear(_world);
+        Rockets.Clear(_world);
         Sky.Hide(_world);
         Clouds.Hide(_world);
     }

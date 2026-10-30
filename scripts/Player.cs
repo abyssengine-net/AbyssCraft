@@ -192,6 +192,7 @@ public static class Players
     private static bool s_sprintPressed;
     private static bool s_sprint;
     private static bool s_wasMoving;
+    private static Vector3 s_push;
     private static float s_sinceJump = float.MaxValue;
     private static bool s_toggleFlying;
     private static bool s_place;
@@ -251,6 +252,9 @@ public static class Players
 
     /// <summary>How far between walking and sprinting the player goes, 0 to 1: what widens the view as it sprints.</summary>
     public static float Sprinting { get; private set; }
+
+    /// <summary>Pushes the body by <paramref name="by"/>, in meters a second, at its next step: a blast's.</summary>
+    public static void Push(Vector3 by) => s_push += by;
 
     /// <summary>Adds the systems that turn the eyes, walk the body and draw it between its steps.</summary>
     public static void Add(Schedule schedule)
@@ -386,6 +390,13 @@ public static class Players
                         s_place = false;
                     }
 
+                    // A blast's push, added to how it moves, which walking or flying then eases away.
+                    if (s_push != Vector3.Zero)
+                    {
+                        who.Velocity += s_push;
+                        s_push = Vector3.Zero;
+                    }
+
                     Vector3 wish = (forward * move.Y) + (right * move.X);
                     if (wish.LengthSquared() > 1f)
                     {
@@ -486,7 +497,7 @@ public static class Players
     {
         s_walked = 0f;
         BodySounds.Clear();
-        (s_jump, s_toggleFlying, s_sinceJump, Flying, Swimming, s_sprint, s_sprintPressed, s_wasMoving) = (false, false, float.MaxValue, false, false, false, false, false);
+        (s_jump, s_toggleFlying, s_sinceJump, Flying, Swimming, s_sprint, s_sprintPressed, s_wasMoving, s_push) = (false, false, float.MaxValue, false, false, false, false, false, Vector3.Zero);
         Spawn = new Vector3(0.5f, 120f, 0.5f);
         (s_place, s_face, s_exact, Yaw, Pitch) = (false, null, false, 0f, 0f);
         Facing = -Vector3.UnitZ;

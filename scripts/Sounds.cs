@@ -28,6 +28,8 @@ public static class Sounds
     private static AudioClipId[] s_glass = [];
     private static AudioClipId[] s_splashes = [];
     private static AudioClipId[] s_pickups = [];
+    private static AudioClipId[] s_launches = [];
+    private static AudioClipId[] s_explosions = [];
     private static AudioClipId s_click;
     private static GameRandom s_random = new(20261030);
     private static World? s_world;
@@ -61,6 +63,8 @@ public static class Sounds
         s_glass = Load(Addresses.Sounds.GlassBreak1, Addresses.Sounds.GlassBreak2, Addresses.Sounds.GlassBreak3);
         s_splashes = Load(Addresses.Sounds.Splash1, Addresses.Sounds.Splash2);
         s_pickups = Load(Addresses.Sounds.Pickup);
+        s_launches = Load(Addresses.Sounds.Launch);
+        s_explosions = Load(Addresses.Sounds.Explosion1, Addresses.Sounds.Explosion2);
         s_click = world.LoadAudioClip(Addresses.Sounds.Click);
         s_random = new GameRandom(20261030);
     }
@@ -79,6 +83,14 @@ public static class Sounds
     /// <summary>An item picked up at <paramref name="at"/>: a soft pop, a little higher or lower each time.</summary>
     public static void PickedUp(World world, Vector3 at) =>
         Play(world, s_pickups, at, volume: 0.4f, pitch: s_random.Range(0.8f, 1.3f), heard: 8f);
+
+    /// <summary>A rocket fired from <paramref name="at"/>: a pop and a rushing hiss.</summary>
+    public static void Launched(World world, Vector3 at) =>
+        Play(world, s_launches, at, volume: 0.7f, pitch: s_random.Range(0.9f, 1.1f), heard: 24f);
+
+    /// <summary>A rocket gone off at <paramref name="at"/>: a boom heard far off, a little higher or lower each time.</summary>
+    public static void Exploded(World world, Vector3 at) =>
+        Play(world, s_explosions, at, volume: 1f, pitch: s_random.Range(0.85f, 1.1f), heard: 96f);
 
     /// <summary>A block put down at (x, y, z).</summary>
     public static void Placed(World world, Block block, int x, int y, int z) =>

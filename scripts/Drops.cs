@@ -97,6 +97,24 @@ public static class Drops
         Spawn(world, block, 1, new Vector3(x + 0.5f, y + 0.5f, z + 0.5f), new Vector3(MathF.Cos(angle) * outward, s_random.Range(2f, 3f), MathF.Sin(angle) * outward), 0f);
     }
 
+    /// <summary>
+    /// A blast at <paramref name="at"/>: every item lying within <paramref name="reach"/> of it thrown
+    /// away from it, at up to <paramref name="strength"/> meters a second, harder the nearer, and up.
+    /// </summary>
+    public static void Blast(Vector3 at, float reach, float strength)
+    {
+        foreach (Drop drop in s_drops.Where(drop => drop.Flying < 0f))
+        {
+            Vector3 away = drop.At - at;
+            float distance = away.Length();
+            if (distance < reach)
+            {
+                float push = strength * (1f - (distance / reach));
+                drop.Velocity += ((distance > 0.01f ? away / distance : Vector3.UnitY) * push) + new Vector3(0f, push * 0.5f, 0f);
+            }
+        }
+    }
+
     /// <summary>Puts back the items a world was saved with, as it starts.</summary>
     public static void Restore(World world, IEnumerable<DropState> saved)
     {

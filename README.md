@@ -29,6 +29,9 @@ the browser with it.
   by pressing Jump twice quickly.
 - **Building**: dig blocks out, each taking as long as it is hard, cracking as it goes and dropping
   as an item to pick up, and place them, with a 36-slot inventory and a 9-slot hotbar.
+- **Rockets**: a new world starts with 64. Held, Use fires one straight ahead, trailing smoke; it
+  goes off at the first thing it meets, or after four seconds in the air, clearing the blocks within
+  six and a half of it in fire and smoke and throwing back anything near.
 - **Sounds and particles**: every block breaks and is stepped on with a sound of what it is made of,
   and flies apart into bits that are lit like the world around them; a hard fall kicks up bits of
   the ground landed on.
@@ -48,7 +51,7 @@ the browser with it.
 | Crouch, fly down | Left Shift | Right stick press |
 | Sprint (press once) | Left Ctrl | Left stick press |
 | Break a block (hold) | Left mouse button | Right trigger |
-| Place a block | Right mouse button | Left trigger |
+| Place a block, fire a rocket | Right mouse button | Left trigger |
 | Pick a hotbar slot | 1 to 9, or the mouse wheel | Left and right bumpers |
 | Inventory | E | Y |
 | Pause | Escape | Start |
