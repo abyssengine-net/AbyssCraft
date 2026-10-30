@@ -5,7 +5,7 @@
 // sounds every run; a sound replaced by hand afterwards is kept: pass --force to make every one again.
 //
 // Each material breaks and is stepped on in four variants: a break is the whole of it, a step a short
-// quiet one of the same make. Stone clicks and rings high; wood knocks and rings low; dirt thumps and
+// quiet one of the same make. Stone crunches, dry and gritty; wood knocks and rings low; dirt thumps and
 // crumbles; gravel crunches in sharp grains; grass rustles high; sand hisses softly; snow squeaks.
 // Glass shatters into tinkles, water splashes and bubbles, a menu button clicks, and something
 // picked up pops.
@@ -82,15 +82,16 @@ for (int i = 0; i < sounds.Count; i++)
 
 Console.WriteLine($"{written} of {sounds.Count} sounds written to {folder}");
 
-// Stone: a sharp click, a bright scrape and a ring of a few hard modes, high and short.
+// Stone: a crunch, a click and a short low knock with gritty grains packed close, high and dry, and
+// no ringing, which made it sound hollow, like plastic (the person's pick of 2026-10-30).
 static float[] Stone(Random random, bool step)
 {
-    float[] into = Buffer(step ? 0.14 : 0.28);
+    float[] into = Buffer(step ? 0.15 : 0.26);
     double size = step ? 0.55 : 1.0;
-    Click(into, random, 0, step ? 0.6 : 1.0, Biquad.HighPass(1200, 0.7));
-    Noise(into, random, 0, 0.002, step ? 0.012 : 0.026, 0.55 * size, Biquad.BandPass(2400 * Vary(random, 0.12), 0.8));
-    Ring(into, random, 0, (step ? 470 : 620) * Vary(random, 0.1), [1, 1.71, 2.53, 3.89], [0.35, 0.25, 0.18, 0.1], [0.04, 0.028, 0.02, 0.012], size * (step ? 0.6 : 1));
-    Grains(into, random, step ? 6 : 14, 0.005, step ? 0.05 : 0.09, 0.001, 0.003, 0.18 * size, 0.4 * size, () => Biquad.BandPass(3200, 1.1));
+    Click(into, random, 0, step ? 0.5 : 0.9, Biquad.HighPass(900, 0.7));
+    Thump(into, random, 190 * Vary(random, 0.1), 0.018, 0.45 * size);
+    Noise(into, random, 0, 0.001, step ? 0.012 : 0.022, 0.5 * size, Biquad.BandPass(1700 * Vary(random, 0.1), 0.7));
+    Grains(into, random, step ? 18 : 40, 0, step ? 0.07 : 0.14, 0.0015, 0.005, 0.25 * size, 0.7 * size, () => Biquad.BandPass(2600 * Vary(random, 0.35), 1.0));
     return into;
 }
 
