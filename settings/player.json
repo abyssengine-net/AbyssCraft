@@ -16,6 +16,6 @@
     "resizable": true
   },
   "mac": {
-    "bundleIdentifier": "com.nullsoftware.abysscraft"
+    "bundleIdentifier": "net.nullsoftware.abysscraft"
   }
 }
