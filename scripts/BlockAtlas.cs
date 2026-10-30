@@ -39,9 +39,12 @@ public sealed class BlockAtlas
     private readonly Dictionary<string, TileRect> _rects;
     private readonly Dictionary<string, byte[]> _pixels;
     private readonly Dictionary<string, ImageId> _apart;
+    private readonly MaterialSpec[] _specs;
+    private readonly Dictionary<(BlockLayer Layer, int Shade), MaterialId> _shaded = [];
 
-    private BlockAtlas(ImageId image, int width, int height, Dictionary<string, TileRect> rects, Dictionary<string, byte[]> pixels, Dictionary<string, ImageId> apart, MaterialId solid, MaterialId cutout, MaterialId water, MaterialId glossy, MaterialId crack)
+    private BlockAtlas(ImageId image, int width, int height, Dictionary<string, TileRect> rects, Dictionary<string, byte[]> pixels, Dictionary<string, ImageId> apart, MaterialSpec[] specs, MaterialId solid, MaterialId cutout, MaterialId water, MaterialId glossy, MaterialId crack)
     {
+        _specs = specs;
         Image = image;
         Width = width;
         Height = height;
@@ -90,6 +93,29 @@ public sealed class BlockAtlas
         BlockLayer.Glossy => Glossy,
         _ => Solid,
     };
+
+    /// <summary>How many steps <see cref="Shaded"/> darkens a material in: as dark as a cave's darkest is level 0.</summary>
+    public const int ShadeSteps = 16;
+
+    /// <summary>
+    /// What a block's item lying in the world is drawn with (<see cref="Drops"/>): its layer's
+    /// material, as dark as level <paramref name="shade"/> of <see cref="ShadeSteps"/> says, so it is
+    /// shaded as the blocks round it are; each made once, as it is first asked for.
+    /// </summary>
+    public MaterialId Shaded(World world, BlockLayer layer, int shade)
+    {
+        shade = Math.Clamp(shade, 0, ShadeSteps - 1);
+        if (!_shaded.TryGetValue((layer, shade), out MaterialId made))
+        {
+            MaterialSpec spec = _specs[(int)layer];
+            float gray = (float)shade / (ShadeSteps - 1);
+            (spec.Red, spec.Green, spec.Blue) = (spec.Red * gray, spec.Green * gray, spec.Blue * gray);
+            made = world.CreateMaterial(spec);
+            _shaded[(layer, shade)] = made;
+        }
+
+        return made;
+    }
 
     /// <summary>Where a block's texture is: its tile in the atlas, or the whole of its image of its own.</summary>
     public TileRect Rect(ImageAddress? texture) =>
@@ -184,7 +210,8 @@ public sealed class BlockAtlas
         crack.AlphaMode = (uint)AlphaKind.Blend;
 
         Log.Info($"block atlas: {atlased.Count} textures in {width} by {height}, {apart.Count} apart");
-        return new BlockAtlas(image, width, height, rects, tiles.ToDictionary(tile => tile.Address, tile => tile.Rgba, StringComparer.Ordinal), apart, world.CreateMaterial(solid), world.CreateMaterial(cutout), world.CreateMaterial(water), world.CreateMaterial(glossy), world.CreateMaterial(crack));
+        MaterialSpec[] specs = [solid, cutout, water, glossy];
+        return new BlockAtlas(image, width, height, rects, tiles.ToDictionary(tile => tile.Address, tile => tile.Rgba, StringComparer.Ordinal), apart, specs, world.CreateMaterial(solid), world.CreateMaterial(cutout), world.CreateMaterial(water), world.CreateMaterial(glossy), world.CreateMaterial(crack));
     }
 
     /// <summary>A tile into the atlas at (left, top), its edge texels repeated out across its border.</summary>

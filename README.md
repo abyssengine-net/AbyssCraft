@@ -27,8 +27,8 @@ the browser with it.
   out at night, and clouds drift past overhead.
 - **Moving around**: walk, sprint, jump, crouch (which stops you walking off an edge), swim, and fly
   by pressing Jump twice quickly.
-- **Building**: dig blocks out, each taking as long as it is hard, cracking as it goes, and place
-  them, with a 36-slot inventory and a 9-slot hotbar.
+- **Building**: dig blocks out, each taking as long as it is hard, cracking as it goes and dropping
+  as an item to pick up, and place them, with a 36-slot inventory and a 9-slot hotbar.
 - **Sounds and particles**: every block breaks and is stepped on with a sound of what it is made of,
   and flies apart into bits that are lit like the world around them.
 - **Worlds and settings**: worlds are saved and loaded by name. View distance, field of view, mouse
@@ -45,13 +45,16 @@ the browser with it.
 | Jump, swim up, fly up | Space | A |
 | Fly | Jump twice quickly | A twice quickly |
 | Crouch, fly down | Left Shift | Right stick press |
-| Sprint | Left Ctrl | Left stick press |
+| Sprint (press once) | Left Ctrl | Left stick press |
 | Break a block (hold) | Left mouse button | Right trigger |
 | Place a block | Right mouse button | Left trigger |
 | Pick a hotbar slot | 1 to 9, or the mouse wheel | Left and right bumpers |
 | Inventory | E | Y |
 | Pause | Escape | Start |
 | Debug screen | F3 | |
+
+Sprint stays on once pressed, until you stop moving, crouch or walk into something. Items a broken
+block drops are picked up as you come within a block of them, while the inventory has room.
 
 In the inventory, drag a stack to move it, put it on a stack of the same block to add to that stack,
 or drop it on another stack to swap the two.

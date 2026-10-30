@@ -36,10 +36,11 @@ public sealed class Session
     {
         WorldSave save;
         PlayerState? player = null;
+        IReadOnlyList<DropState> drops = [];
         try
         {
             save = start.Saved is WorldInfo info
-                ? WorldSave.Open(world, info, out player)
+                ? WorldSave.Open(world, info, out player, out drops)
                 : WorldSave.Create(world, start.Name ?? "New World", start.Seed);
         }
         catch (Exception failed) when (failed is IOException or UnauthorizedAccessException or InvalidOperationException or JsonException or KeyNotFoundException or FormatException)
@@ -62,18 +63,20 @@ public sealed class Session
         }
 
         Players.Arrive(Land(terrain), player);
+        Drops.Clear(world);
+        Drops.Restore(world, drops);
         Sky.Time = save.Info.Time;
         Log.Info($"playing {save.Info.Name}, seed {save.Info.Seed}, {(player is null ? "new" : "as it was left")}");
         return new Session(world, save, streamer);
     }
 
-    /// <summary>Saves it: every column changed, and where the player is and what they carry.</summary>
+    /// <summary>Saves it: every column changed, where the player is and what they carry, and the items lying about.</summary>
     public void Save()
     {
         try
         {
             int columns = Streamer.SaveEdited();
-            Saved.Write(new PlayerState(Players.Feet, Players.Yaw, Players.Pitch, Inventory.Selected, Inventory.Snapshot(), Players.Flying), Sky.Time);
+            Saved.Write(new PlayerState(Players.Feet, Players.Yaw, Players.Pitch, Inventory.Selected, Inventory.Snapshot(), Players.Flying), Sky.Time, Drops.Saved);
             Log.Info($"saved {Saved.Info.Name}: {columns} columns changed");
         }
         catch (Exception failed) when (failed is IOException or UnauthorizedAccessException)
@@ -88,6 +91,7 @@ public sealed class Session
         Save();
         Streamer.Dispose();
         Hands.Hide(_world);
+        Drops.Clear(_world);
         Sky.Hide(_world);
         Clouds.Hide(_world);
     }

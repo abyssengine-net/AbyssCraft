@@ -20,8 +20,8 @@ public partial struct Player
     [Tooltip("Meters a second, walking.")]
     public float WalkSpeed = 4.3f;
 
-    /// <summary>Meters a second with Sprint held.</summary>
-    [Tooltip("Meters a second with Sprint held.")]
+    /// <summary>Meters a second sprinting: from Sprint pressed until the player stops, crouches or meets something.</summary>
+    [Tooltip("Meters a second sprinting: from Sprint pressed until the player stops, crouches or meets something.")]
     public float SprintSpeed = 5.6f;
 
     /// <summary>Meters a second up at a jump: 8.9 clears a block and a quarter at the game's gravity.</summary>
@@ -81,8 +81,8 @@ public partial struct Player
     [Tooltip("Meters a second flying: the genre's 10.9.")]
     public float FlySpeed = 10.9f;
 
-    /// <summary>Meters a second flying with Sprint held.</summary>
-    [Tooltip("Meters a second flying with Sprint held.")]
+    /// <summary>Meters a second flying while sprinting.</summary>
+    [Tooltip("Meters a second flying while sprinting.")]
     public float FlySprintSpeed = 21.6f;
 
     /// <summary>Meters a second up flying with Jump held, and down with Crouch.</summary>
@@ -185,6 +185,9 @@ public static class Players
     private const float StepLength = 1.67f;
 
     private static bool s_jump;
+    private static bool s_sprintPressed;
+    private static bool s_sprint;
+    private static bool s_wasMoving;
     private static float s_sinceJump = float.MaxValue;
     private static bool s_toggleFlying;
     private static bool s_place;
@@ -262,6 +265,7 @@ public static class Players
             // press soon after the first starts or stops flying, as the genre's double tap does.
             bool pressed = context.Input.Pressed(Actions.Player.Jump);
             s_jump |= pressed;
+            s_sprintPressed |= context.Input.Pressed(Actions.Player.Sprint);
             s_sinceJump += context.DeltaTime;
             if (pressed)
             {
@@ -319,8 +323,17 @@ public static class Players
         {
             Streamer? streamer = Game.Streamer;
             Vector2 move = context.Input.Vector(Actions.Player.Move);
-            bool sprinting = context.Input.Held(Actions.Player.Sprint);
             bool down = context.Input.Held(Actions.Player.Crouch);
+
+            // Sprinting is kept, not held: Sprint pressed once, moving or about to (or held), starts it, and
+            // it goes on with the key let go until the player stops, every way to move let go of after
+            // moving, crouches on the ground, or walks into something (below).
+            bool moving = move.LengthSquared() > 0.01f;
+            bool stopped = s_wasMoving && !moving;
+            s_wasMoving = moving;
+            s_sprint = !stopped && !(down && !Flying) && (s_sprint || s_sprintPressed || context.Input.Held(Actions.Player.Sprint));
+            s_sprintPressed = false;
+            bool sprinting = s_sprint && moving;
 
             // Held, it jumps again each time it lands, as the genre does; flying, it rises.
             bool up = context.Input.Held(Actions.Player.Jump);
@@ -396,6 +409,11 @@ public static class Players
                     who.Previous = who.Current;
                     Move(streamer, ref who, who.Velocity * step);
                     Feet = who.Current;
+                    if (who.Blocked)
+                    {
+                        s_sprint = false;
+                    }
+
                     Hear(streamer, ref who, wasGround, wasSwimming, falling);
 
                     // Brought down onto the ground, it walks again, as the genre's flight ends.
@@ -419,7 +437,7 @@ public static class Players
         s_exact = saved is not null;
         s_face = saved is null ? (0f, 0f) : (saved.Yaw, saved.Pitch);
         s_place = true;
-        (Flying, s_toggleFlying, s_sinceJump) = (saved?.Flying ?? false, false, float.MaxValue);
+        (Flying, s_toggleFlying, s_sinceJump, s_sprint, s_sprintPressed, s_wasMoving) = (saved?.Flying ?? false, false, float.MaxValue, false, false, false);
     }
 
     // What the body made heard this step: a splash as it falls into water, a landing as it comes
@@ -464,7 +482,7 @@ public static class Players
     {
         s_walked = 0f;
         BodySounds.Clear();
-        (s_jump, s_toggleFlying, s_sinceJump, Flying, Swimming) = (false, false, float.MaxValue, false, false);
+        (s_jump, s_toggleFlying, s_sinceJump, Flying, Swimming, s_sprint, s_sprintPressed, s_wasMoving) = (false, false, float.MaxValue, false, false, false, false, false);
         Spawn = new Vector3(0.5f, 120f, 0.5f);
         (s_place, s_face, s_exact, Yaw, Pitch) = (false, null, false, 0f, 0f);
         Facing = -Vector3.UnitZ;

@@ -274,6 +274,46 @@ public static class Mesher
         new(0, 0, -1, Base: (1, 0, 0), Across: (-1, 0, 0), Up: (0, 1, 0), Side.Side),
     ];
 
+    /// <summary>
+    /// A block's item as it lies in the world (<see cref="Drops"/>): a cube <paramref name="size"/>
+    /// meters across round its middle, each face the block's, or a plant's two planes crossing, all
+    /// lit as the open air is.
+    /// </summary>
+    public static MeshBuilder Item(BlockKind kind, BlockAtlas atlas, float size)
+    {
+        var into = new MeshBuilder();
+        Span<float> corners = stackalloc float[12];
+        Span<float> uvs = stackalloc float[8];
+        Span<float> shades = stackalloc float[4];
+        shades.Fill(1f);
+        float half = size / 2f;
+        if (kind.Shape == BlockShape.Cross)
+        {
+            Texture(atlas.Rect(kind.Side), uvs);
+            ReadOnlySpan<float> first = [-half, -half, -half, half, -half, half, half, half, half, -half, half, -half];
+            ReadOnlySpan<float> second = [-half, -half, half, half, -half, -half, half, half, -half, -half, half, half];
+            first.CopyTo(corners);
+            into.Quad(corners, 0f, 1f, 0f, uvs, shades);
+            second.CopyTo(corners);
+            into.Quad(corners, 0f, 1f, 0f, uvs, shades);
+            return into;
+        }
+
+        foreach (Face face in Faces)
+        {
+            Corners(face, 0, 0, 0, 1f, corners);
+            for (int i = 0; i < corners.Length; i++)
+            {
+                corners[i] = (corners[i] - 0.5f) * size;
+            }
+
+            Texture(atlas.Rect(face.Side switch { Side.Top => kind.Top, Side.Bottom => kind.Bottom, _ => kind.Side }), uvs);
+            into.Quad(corners, face.Nx, face.Ny, face.Nz, uvs, shades);
+        }
+
+        return into;
+    }
+
     /// <summary>Every section of the middle column, those with no blocks given no meshes.</summary>
     public static List<SectionMeshes> Mesh(Neighborhood around, BlockAtlas atlas)
     {

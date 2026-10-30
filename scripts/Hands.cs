@@ -15,8 +15,8 @@ public readonly record struct Target(int X, int Y, int Z, int Nx, int Ny, int Nz
 /// <summary>
 /// What the player's hands do: find the block looked at within reach, outline it, dig at it with
 /// Attack until it breaks and place the block held against it with Use, again and again while the
-/// button is held, as the genre does. What is broken goes into the inventory and what is placed
-/// comes out of the hotbar slot held, which 1 to 9 and the wheel pick.
+/// button is held, as the genre does. What is broken drops as an item to be picked up (<see cref="Drops"/>)
+/// and what is placed comes out of the hotbar slot held, which 1 to 9 and the wheel pick.
 /// </summary>
 /// <remarks>
 /// A block breaks once Attack has been held on it for as long as it takes
@@ -228,8 +228,8 @@ public static class Hands
     }
 
     // Bedrock stays; a plant standing on what is broken goes with it, having nothing to stand on;
-    // and what each gives goes into the inventory. It is heard, and flies apart in bits shaded as
-    // deep under the sky as it was.
+    // and what each gives drops where it was, to be picked up. It is heard, and flies apart in bits
+    // shaded as deep under the sky as it was.
     private static bool Break(World world, Streamer streamer, Target at)
     {
         Block broken = streamer.BlockAt(at.X, at.Y, at.Z);
@@ -239,7 +239,7 @@ public static class Hands
         }
 
         streamer.SetBlock(at.X, at.Y, at.Z, Block.Air);
-        Inventory.Add(Blocks.DropOf(broken));
+        Drops.Burst(world, Blocks.DropOf(broken), at.X, at.Y, at.Z);
         Sounds.Broken(world, broken, at.X, at.Y, at.Z);
         Bits.Burst(world, broken, at.X, at.Y, at.Z, streamer.SkyLightAt(at.X, at.Y, at.Z));
         Sea.Opened(at.X, at.Y, at.Z);
@@ -247,7 +247,7 @@ public static class Hands
         if (Blocks.Of(above).Shape == BlockShape.Cross)
         {
             streamer.SetBlock(at.X, at.Y + 1, at.Z, Block.Air);
-            Inventory.Add(Blocks.DropOf(above));
+            Drops.Burst(world, Blocks.DropOf(above), at.X, at.Y + 1, at.Z);
         }
 
         return true;

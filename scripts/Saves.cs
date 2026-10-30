@@ -11,9 +11,12 @@ public sealed record WorldInfo(string Folder, string Name, int Seed, DateTime Cr
 /// <summary>Where the player was in a world, which way they looked, what they carried, and whether they flew.</summary>
 public sealed record PlayerState(Vector3 Feet, float Yaw, float Pitch, int Selected, Stack[] Slots, bool Flying = false);
 
+/// <summary>A block's item lying in a world (<see cref="Drops"/>): what, how many, where, and how long it has lain.</summary>
+public sealed record DropState(Block Block, int Count, Vector3 At, float Age);
+
 /// <summary>
 /// A world kept in the player's data folder, under <c>worlds/</c>, a folder each: <c>world.json</c>
-/// with its name, seed, times and the player, and <c>chunks/</c> with each column changed since it was
+/// with its name, seed, times, the player and the items lying about, and <c>chunks/</c> with each column changed since it was
 /// made, compressed. A column never changed is not kept, as the seed makes it again the same.
 /// </summary>
 /// <remarks>
@@ -52,7 +55,7 @@ public sealed class WorldSave
         {
             try
             {
-                found.Add(ReadInfo(each, out _));
+                found.Add(ReadInfo(each, out _, out _));
             }
             catch (Exception unread) when (unread is IOException or JsonException or InvalidDataException or KeyNotFoundException or FormatException)
             {
@@ -83,12 +86,12 @@ public sealed class WorldSave
         return save;
     }
 
-    /// <summary>Opens a world listed, with where the player was in it; none for a world never played.</summary>
+    /// <summary>Opens a world listed, with where the player was in it, none for a world never played, and the items lying in it.</summary>
     /// <exception cref="IOException">It cannot be read.</exception>
-    public static WorldSave Open(World world, WorldInfo info, out PlayerState? player)
+    public static WorldSave Open(World world, WorldInfo info, out PlayerState? player, out IReadOnlyList<DropState> drops)
     {
         string root = Path.Combine(Worlds(world) ?? throw new IOException("the game keeps no data"), info.Folder);
-        WorldInfo read = ReadInfo(root, out player);
+        WorldInfo read = ReadInfo(root, out player, out drops);
         Directory.CreateDirectory(Path.Combine(root, ChunksFolder));
         return new WorldSave(root, read);
     }
@@ -140,8 +143,8 @@ public sealed class WorldSave
         Replace(ChunkFile(column.X, column.Z), packed.GetBuffer().AsSpan(0, (int)packed.Length));
     }
 
-    /// <summary>Saves what the world is, its time of day, and where the player is in it, played now.</summary>
-    public void Write(PlayerState? player, float time)
+    /// <summary>Saves what the world is, its time of day, where the player is in it and the items lying in it, played now.</summary>
+    public void Write(PlayerState? player, float time, IReadOnlyList<DropState>? drops = null)
     {
         Info = Info with { Played = DateTime.UtcNow, Time = time };
         using var text = new MemoryStream();
@@ -177,6 +180,25 @@ public sealed class WorldSave
                 json.WriteEndObject();
             }
 
+            // Each item as [block, count, x, y, z, seconds lain].
+            if (drops is { Count: > 0 })
+            {
+                json.WriteStartArray("drops");
+                foreach (DropState drop in drops)
+                {
+                    json.WriteStartArray();
+                    json.WriteStringValue(drop.Block.ToString());
+                    json.WriteNumberValue(drop.Count);
+                    json.WriteNumberValue(drop.At.X);
+                    json.WriteNumberValue(drop.At.Y);
+                    json.WriteNumberValue(drop.At.Z);
+                    json.WriteNumberValue(drop.Age);
+                    json.WriteEndArray();
+                }
+
+                json.WriteEndArray();
+            }
+
             json.WriteEndObject();
         }
 
@@ -187,7 +209,7 @@ public sealed class WorldSave
 
     private static string? Worlds(World world) => world.Preferences.Folder is string folder ? Path.Combine(folder, WorldsFolder) : null;
 
-    private static WorldInfo ReadInfo(string root, out PlayerState? player)
+    private static WorldInfo ReadInfo(string root, out PlayerState? player, out IReadOnlyList<DropState> drops)
     {
         using JsonDocument document = JsonDocument.Parse(File.ReadAllBytes(Path.Combine(root, WorldFile)));
         JsonElement json = document.RootElement;
@@ -199,6 +221,21 @@ public sealed class WorldSave
             json.GetProperty("played").GetDateTime(),
             json.TryGetProperty("time", out JsonElement time) && time.TryGetSingle(out float day) ? day % 1f : Sky.Morning);
 
+        var lying = new List<DropState>();
+        if (json.TryGetProperty("drops", out JsonElement items) && items.ValueKind == JsonValueKind.Array)
+        {
+            foreach (JsonElement item in items.EnumerateArray())
+            {
+                if (item.ValueKind == JsonValueKind.Array && item.GetArrayLength() >= 6
+                    && Enum.TryParse(item[0].GetString(), out Block block) && block != Block.Air
+                    && item[1].TryGetInt32(out int count) && count > 0)
+                {
+                    lying.Add(new DropState(block, Math.Min(count, Inventory.Most), new Vector3(item[2].GetSingle(), item[3].GetSingle(), item[4].GetSingle()), item[5].GetSingle()));
+                }
+            }
+        }
+
+        drops = lying;
         player = null;
         if (json.TryGetProperty("player", out JsonElement saved))
         {

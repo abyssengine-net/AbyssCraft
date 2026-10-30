@@ -7,7 +7,8 @@
 // Each material breaks and is stepped on in four variants: a break is the whole of it, a step a short
 // quiet one of the same make. Stone clicks and rings high; wood knocks and rings low; dirt thumps and
 // crumbles; gravel crunches in sharp grains; grass rustles high; sand hisses softly; snow squeaks.
-// Glass shatters into tinkles, water splashes and bubbles, and a menu button clicks.
+// Glass shatters into tinkles, water splashes and bubbles, a menu button clicks, and something
+// picked up pops.
 
 const int Rate = 44100;
 
@@ -43,6 +44,7 @@ for (int variant = 1; variant <= 3; variant++)
 sounds.Add(("splash1", Splash));
 sounds.Add(("splash2", Splash));
 sounds.Add(("click", MenuClick));
+sounds.Add(("pickup", Pickup));
 
 int written = 0;
 for (int i = 0; i < sounds.Count; i++)
@@ -183,6 +185,24 @@ static float[] Splash(Random random)
         Chirp(into, at, from, from * 1.6, 0.03, 0.012, 0.15 + (random.NextDouble() * 0.2));
     }
 
+    return into;
+}
+
+// Something picked up: a soft pop, a tone gliding up an octave as it dies, as a bubble's does.
+static float[] Pickup(Random random)
+{
+    float[] into = Buffer(0.09);
+    double phase = random.NextDouble() * Math.Tau;
+    for (int i = 0; i < into.Length; i++)
+    {
+        double t = (double)i / Rate;
+        double frequency = 520 * Math.Pow(2, Math.Min(1, t / 0.05));
+        phase += Math.Tau * frequency / Rate;
+        double envelope = Math.Min(1, t / 0.003) * Math.Exp(-t / 0.025);
+        into[i] += (float)(Math.Sin(phase) * envelope * 0.55);
+    }
+
+    Click(into, random, 0, 0.1, Biquad.HighPass(3000, 0.7));
     return into;
 }
 

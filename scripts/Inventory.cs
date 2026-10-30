@@ -75,6 +75,18 @@ public static class Inventory
         }
     }
 
+    /// <summary>How many of a block would go in: the room left on stacks of it, and in every empty slot.</summary>
+    public static int RoomFor(Block block)
+    {
+        int room = 0;
+        foreach (Stack stack in s_slots)
+        {
+            room += stack.IsEmpty ? Most : stack.Block == block ? Most - stack.Count : 0;
+        }
+
+        return room;
+    }
+
     /// <summary>Puts <paramref name="count"/> of a block in: onto stacks of it, the hotbar first, then into empty slots.</summary>
     /// <returns>How many did not fit.</returns>
     public static int Add(Block block, int count = 1)
