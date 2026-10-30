@@ -1,0 +1,14 @@
+{
+  "version": 3,
+  "guid": "fc8c940850624b8daf33a183f6b63d7c",
+  "import": {
+    "filter": "point",
+    "wrap": "clamp",
+    "mipmaps": "off",
+    "compression": "uncompressed"
+  },
+  "address": "blocks/lantern.png",
+  "labels": [
+    "blocks"
+  ]
+}

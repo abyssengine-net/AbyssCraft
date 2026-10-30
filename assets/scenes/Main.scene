@@ -24,6 +24,9 @@
         "Tonemapping": {
           "": "None"
         },
+        "Msaa": {
+          "": "Off"
+        },
         "AudioListener": {},
         "PlayerEyes": {},
         "AmbientLight": {

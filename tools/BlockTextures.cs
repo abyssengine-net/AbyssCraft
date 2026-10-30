@@ -54,6 +54,9 @@ var tiles = new (string Name, Func<Rgba[]> Draw)[]
     ("glass", Glass),
     ("bricks", Bricks),
     ("rocket", Rocket),
+    ("torch", Torch),
+    ("lantern", Lantern),
+    ("crystal", Crystal),
 };
 
 // The ten stages a block cracks through as it is dug at (scripts/Hands.cs), drawn over it darkening
@@ -722,6 +725,81 @@ static Rgba[] Rocket()
 
     Stroke(p, dark, (5, 9), (10, 9), (4, 10), (5, 10), (10, 10), (11, 10), (4, 11), (5, 11), (10, 11), (11, 11), (4, 12), (11, 12));
     Stroke(p, soot, (7, 12), (8, 12), (6, 13), (7, 13), (8, 13), (9, 13));
+    return p;
+}
+
+// A torch standing up on nothing (scripts/Mesher.cs draws its stick from columns 7 and 8, rows 6 to
+// 15): a stick of wood lit from the right, its top two rows the burning end, white hot to orange,
+// and a flame over it that only the inventory and a torch lying on the ground show.
+static Rgba[] Torch()
+{
+    Rgba[] p = Fill(Rgba.Clear);
+    for (int y = 8; y < Size; y++)
+    {
+        Set(p, 7, y, WoodRamp[y % 3 == 0 ? 0 : 1]);
+        Set(p, 8, y, WoodRamp[y % 3 == 1 ? 2 : 3]);
+    }
+
+    Stroke(p, Rgba.Hex(0xffd04a), (7, 7), (8, 6));
+    Stroke(p, Rgba.Hex(0xfff6c8), (8, 7), (7, 6));
+    Stroke(p, Rgba.Hex(0xff9a2a), (7, 5), (8, 5), (6, 6), (9, 6));
+    Stroke(p, Rgba.Hex(0xffc23a), (7, 4), (8, 4));
+    Stroke(p, Rgba.Hex(0xff7a1e), (8, 3));
+    return p;
+}
+
+// A lantern block: a dark iron frame round four panes of warm glass, brightest at the middle, the
+// frame's bars crossing between them with a rivet where they meet the edge.
+static Rgba[] Lantern()
+{
+    Rgba iron = Rgba.Hex(0x34343b), rim = Rgba.Hex(0x4c4c55), rivet = Rgba.Hex(0x7a7a84);
+    Rgba[] glass = Ramp(0xe0782a, 0xf2a03a, 0xffc75a, 0xffe7a0);
+    Rgba[] p = Fill(iron);
+    for (int y = 1; y < Size - 1; y++)
+    {
+        for (int x = 1; x < Size - 1; x++)
+        {
+            if (x is 7 or 8 || y is 7 or 8)
+            {
+                Set(p, x, y, x is 7 or 8 && y is 7 or 8 ? rim : iron);
+                continue;
+            }
+
+            // How near the middle of its pane, of the four: the glow strongest there.
+            int px = x < 7 ? x - 1 : x - 9, py = y < 7 ? y - 1 : y - 9;
+            int edge = Math.Min(Math.Min(px, 5 - px), Math.Min(py, 5 - py));
+            Set(p, x, y, glass[Math.Clamp(edge + (x > 8 ? 1 : 0), 0, 3)]);
+        }
+    }
+
+    Frame(p, rim);
+    Stroke(p, rivet, (7, 0), (8, 0), (0, 7), (0, 8), (7, 15), (8, 15), (15, 7), (15, 8));
+    return p;
+}
+
+// A cluster of crystals growing up from a cave's floor: five shards of pale blue glass, each lit down
+// one side and white at its tip, on nothing.
+static Rgba[] Crystal()
+{
+    Rgba[] p = Fill(Rgba.Clear);
+    Rgba[] ice = Ramp(0x2a7fa8, 0x47b3d6, 0x86dcf2, 0xe4fbff);
+    (int Root, int Height, int Lean)[] shards = [(7, 11, 0), (4, 7, -1), (10, 8, 1), (2, 4, -1), (13, 5, 1)];
+    foreach ((int root, int height, int lean) in shards)
+    {
+        for (int h = 0; h < height; h++)
+        {
+            int x = root + (lean * h / 4);
+            int y = Size - 1 - h;
+            bool tip = h >= height - 2;
+            Set(p, x, y, tip ? ice[3] : ice[h % 4 == 3 ? 2 : 1]);
+            if (h < height - 2)
+            {
+                Set(p, x + 1, y, ice[h < 2 ? 1 : 2]);
+                Set(p, x - 1, y, ice[0]);
+            }
+        }
+    }
+
     return p;
 }
 

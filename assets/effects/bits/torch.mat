@@ -1,0 +1,16 @@
+{
+  "abyssMaterial": 2,
+  "ids": {
+    "base_color": "2f2d745555404d12bd039d089ae3fe1d"
+  },
+  "shader": "standard",
+  "textures": {
+    "base_color": "blocks/torch.png"
+  },
+  "values": {
+    "alpha_mode": "mask",
+    "alpha_cutoff": 0.5,
+    "perceptual_roughness": 1,
+    "reflectance": 0.15
+  }
+}

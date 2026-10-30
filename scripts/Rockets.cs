@@ -218,16 +218,12 @@ public static class Rockets
             }
         }
 
-        // Plants at the edge left standing on nothing go with what held them up.
+        // Plants and torches at the edge left with nothing to hold them go with what held them up.
         int under = cleared.Count;
         for (int i = 0; i < under; i++)
         {
             (int x, int y, int z, _) = cleared[i];
-            Block above = streamer.BlockAt(x, y + 1, z);
-            if (Blocks.Of(above).Shape == BlockShape.Cross && streamer.SetBlock(x, y + 1, z, Block.Air))
-            {
-                cleared.Add((x, y + 1, z, above));
-            }
+            streamer.LetFall(x, y, z, cleared);
         }
 
         foreach ((int x, int y, int z, Block block) in cleared)

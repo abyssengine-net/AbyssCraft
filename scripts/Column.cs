@@ -37,6 +37,9 @@ public sealed class Column
     /// <summary>How many blocks of each section are not air: a section with none is not meshed.</summary>
     public int[] Filled { get; } = new int[Sections];
 
+    /// <summary>How many blocks of each section give light (<see cref="Blocks.Shines"/>): only those with some are looked through for lamps.</summary>
+    public int[] Shining { get; } = new int[Sections];
+
     /// <summary>The block at (x, y, z) inside the column; air above and below it.</summary>
     public Block this[int x, int y, int z]
     {
@@ -48,6 +51,7 @@ public sealed class Column
             _blocks[at] = value;
             int section = y / SectionHeight;
             Filled[section] += (was == Block.Air ? 0 : -1) + (value == Block.Air ? 0 : 1);
+            Shining[section] += (Blocks.Shines(was) ? -1 : 0) + (Blocks.Shines(value) ? 1 : 0);
         }
     }
 
@@ -149,11 +153,17 @@ public sealed class Column
 
         bytes.CopyTo(System.Runtime.InteropServices.MemoryMarshal.AsBytes(_blocks.AsSpan()));
         Array.Clear(Filled);
+        Array.Clear(Shining);
         for (int at = 0; at < _blocks.Length; at++)
         {
             if (_blocks[at] != Block.Air)
             {
                 Filled[at / (Size * Size * SectionHeight)]++;
+            }
+
+            if (Blocks.Shines(_blocks[at]))
+            {
+                Shining[at / (Size * Size * SectionHeight)]++;
             }
         }
     }

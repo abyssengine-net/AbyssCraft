@@ -63,7 +63,9 @@ public sealed class Session
         }
         else
         {
-            // What a new world's player starts with.
+            // What a new world's player starts with: there is no making anything.
+            Inventory.Add(Block.Torch, Inventory.Most);
+            Inventory.Add(Block.Lantern, 16);
             Inventory.Add(Block.Rocket, Inventory.Most);
         }
 

@@ -43,7 +43,8 @@ public sealed class Icons
     /// <summary>Draws every block's icon from its textures in the atlas, as the world starts.</summary>
     public static Icons Build(World world, BlockAtlas atlas)
     {
-        BlockKind[] kinds = [.. Blocks.All.Where(kind => kind.Id is not (Block.Air or Block.Water) && kind.Side is not null)];
+        // A torch on a wall is the torch carried; it has no icon of its own.
+        BlockKind[] kinds = [.. Blocks.All.Where(kind => kind.Id is not (Block.Air or Block.Water) && kind.Side is not null && Blocks.LeanOf(kind.Id) == (0, 0))];
         int rows = (kinds.Length + Columns - 1) / Columns;
         int width = Columns * Size, height = rows * Size;
         byte[] rgba = new byte[width * height * 4];

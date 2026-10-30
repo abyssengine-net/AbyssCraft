@@ -6,7 +6,9 @@ namespace AbyssCraft;
 /// <summary>
 /// Every block texture in one image, composed as the game starts, so all terrain is drawn with four
 /// materials: one image, and a draw call a section's layer rather than one a texture. Water is the
-/// one drawn from an image of its own, which moves (<see cref="Animations"/>).
+/// one drawn from an image of its own, which moves (<see cref="Animations"/>). The four run the
+/// terrain's own shader (<c>shaders/terrain.wgsl</c>), which lights a face by the sky, fire and
+/// crystals as its corners say.
 /// </summary>
 /// <remarks>
 /// <para>
@@ -41,6 +43,7 @@ public sealed class BlockAtlas
     private readonly Dictionary<string, ImageId> _apart;
     private readonly MaterialSpec[] _specs;
     private readonly Dictionary<(BlockLayer Layer, int Shade), MaterialId> _shaded = [];
+    private float _daylight = -1f;
 
     private BlockAtlas(ImageId image, int width, int height, Dictionary<string, TileRect> rects, Dictionary<string, byte[]> pixels, Dictionary<string, ImageId> apart, MaterialSpec[] specs, MaterialId solid, MaterialId cutout, MaterialId water, MaterialId glossy, MaterialId crack)
     {
@@ -115,6 +118,25 @@ public sealed class BlockAtlas
         }
 
         return made;
+    }
+
+    /// <summary>
+    /// Tells the terrain how much daylight there is, from 0 at night to 1 by day (<see cref="Sky.Daylight"/>),
+    /// which a lamp's light is less of where the sky reaches; only as it changes, each change being
+    /// four materials made again.
+    /// </summary>
+    public void Daylight(World world, float daylight)
+    {
+        if (MathF.Abs(daylight - _daylight) < 0.004f && (daylight is > 0f and < 1f || daylight == _daylight))
+        {
+            return;
+        }
+
+        _daylight = daylight;
+        foreach (MaterialId material in (MaterialId[])[Solid, Cutout, Water, Glossy])
+        {
+            world.SetFloat(material, "daylight", daylight);
+        }
     }
 
     /// <summary>Where a block's texture is: its tile in the atlas, or the whole of its image of its own.</summary>
@@ -209,9 +231,36 @@ public sealed class BlockAtlas
         crack.Unlit = 1;
         crack.AlphaMode = (uint)AlphaKind.Blend;
 
+        // The terrain itself, on its own shader: Bevy's own surface's settings above are what an item
+        // lying in the world is drawn with (Shaded).
+        ShaderId shader = world.LoadShader(Shaders.Terrain);
+        MaterialId Terrain(ImageId texture, AlphaKind alpha, bool bothSides, float roughness, float reflectance, float opacity = 1f)
+        {
+            MaterialId made = world.CreateMaterial(shader);
+            world.SetTexture(made, "blocks", texture);
+            world.SetAlphaMode(made, alpha);
+            world.SetDoubleSided(made, bothSides);
+            world.SetFloat(made, "roughness", roughness);
+            world.SetFloat(made, "reflectance", reflectance);
+            world.SetVector(made, "tint", new Vector4(1f, 1f, 1f, opacity));
+            return made;
+        }
+
         Log.Info($"block atlas: {atlased.Count} textures in {width} by {height}, {apart.Count} apart");
         MaterialSpec[] specs = [solid, cutout, water, glossy];
-        return new BlockAtlas(image, width, height, rects, tiles.ToDictionary(tile => tile.Address, tile => tile.Rgba, StringComparer.Ordinal), apart, specs, world.CreateMaterial(solid), world.CreateMaterial(cutout), world.CreateMaterial(water), world.CreateMaterial(glossy), world.CreateMaterial(crack));
+        return new BlockAtlas(
+            image,
+            width,
+            height,
+            rects,
+            tiles.ToDictionary(tile => tile.Address, tile => tile.Rgba, StringComparer.Ordinal),
+            apart,
+            specs,
+            Terrain(image, AlphaKind.Opaque, bothSides: false, roughness: 1f, reflectance: 0.15f),
+            Terrain(image, AlphaKind.Mask, bothSides: true, roughness: 1f, reflectance: 0.15f),
+            Terrain(new ImageId(water.BaseColorTexture), AlphaKind.Blend, bothSides: true, roughness: 0.25f, reflectance: 0.4f, opacity: water.Alpha),
+            Terrain(image, AlphaKind.Opaque, bothSides: false, roughness: 0.25f, reflectance: 0.4f),
+            world.CreateMaterial(crack));
     }
 
     /// <summary>A tile into the atlas at (left, top), its edge texels repeated out across its border.</summary>

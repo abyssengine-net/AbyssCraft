@@ -206,7 +206,7 @@ public static class Drops
         BlockKind kind = Blocks.Of(block);
         if (!s_meshes.TryGetValue(block, out MeshId mesh))
         {
-            mesh = world.CreateMesh(Mesher.Item(kind, atlas, kind.Shape == BlockShape.Cross ? PlantSize : Size).Data);
+            mesh = world.CreateMesh(Mesher.Item(kind, atlas, kind.Shape is BlockShape.Cross or BlockShape.Torch ? PlantSize : Size).Data);
             s_meshes[block] = mesh;
         }
 

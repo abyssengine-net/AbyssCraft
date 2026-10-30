@@ -112,6 +112,7 @@ public sealed class Terrain
         }
 
         Ores(column);
+        Crystals(column);
         Trees(column);
         Cacti(column);
     }
@@ -414,6 +415,33 @@ public sealed class Terrain
     // Whether a cave's mouth is cut under the ground at a world column, where nothing can stand.
     private bool Opened(int x, int z, int ground) =>
         CaveCeiling(x, z, ground) >= ground - 1 && (Cave(x, ground, z) || Cave(x, ground - 1, z));
+
+    // Crystals on the floors of deep caves, under 40: in pockets, where the seed puts one in a cell
+    // of four blocks each way, and there on a third of the floor.
+    private void Crystals(Column column)
+    {
+        const int Deepest = 7, Highest = 40;
+        for (int z = 0; z < Column.Size; z++)
+        {
+            for (int x = 0; x < Column.Size; x++)
+            {
+                int worldX = (column.X * Column.Size) + x, worldZ = (column.Z * Column.Size) + z;
+                for (int y = Deepest; y < Highest; y++)
+                {
+                    if (column[x, y, z] != Block.Air || column[x, y - 1, z] != Block.Stone)
+                    {
+                        continue;
+                    }
+
+                    bool pocket = GameRandom.Hash01(_seed + 51, worldX >> 2, y >> 2, worldZ >> 2) < 0.07f;
+                    if (pocket && GameRandom.Hash01(_seed + 52, worldX, y, worldZ) < 0.35f)
+                    {
+                        column[x, y, z] = Block.Crystal;
+                    }
+                }
+            }
+        }
+    }
 
     // Veins of ore in the stone, which caves cut through after: coal anywhere under 128, iron under
     // 64, gold under 32, each vein a walk of a few blocks from where the seed starts it, kept in the

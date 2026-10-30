@@ -3,8 +3,9 @@ using Abyss.Core;
 namespace AbyssCraft;
 
 /// <summary>
-/// Every kind of block, as a chunk stores it, two bytes a block; and, after them, what the inventory
-/// holds that is never placed in the world: a rocket.
+/// Every kind of block, as a chunk stores it, two bytes a block; what the inventory holds that is
+/// never placed in the world, a rocket; and the blocks that came after it. A save keeps each by its
+/// number, so a new one only ever goes at the end.
 /// </summary>
 public enum Block : ushort
 {
@@ -36,14 +37,38 @@ public enum Block : ushort
 
     /// <summary>An item, not a block: shot from the hand, never placed (<see cref="Rockets"/>).</summary>
     Rocket,
+
+    /// <summary>A torch standing on the block under it; and the torch a player carries, whichever way it was put.</summary>
+    Torch,
+
+    /// <summary>A torch on the side of the block south of it, leaning out north (toward -Z).</summary>
+    TorchNorth,
+
+    /// <summary>A torch on the side of the block north of it, leaning out south (toward +Z).</summary>
+    TorchSouth,
+
+    /// <summary>A torch on the side of the block west of it, leaning out east (toward +X).</summary>
+    TorchEast,
+
+    /// <summary>A torch on the side of the block east of it, leaning out west (toward -X).</summary>
+    TorchWest,
+
+    /// <summary>A block of warm glass in an iron frame, as bright as a light gets.</summary>
+    Lantern,
+
+    /// <summary>Crystals growing in deep caves, glowing cold.</summary>
+    Crystal,
 }
 
-/// <summary>How a block is drawn: nothing, a cube, or two crossed planes, as a plant is; or not at all, an item that is never placed.</summary>
+/// <summary>How a block is drawn: nothing, a cube, two crossed planes, as a plant is, or a torch's stick; or not at all, an item that is never placed.</summary>
 public enum BlockShape : byte
 {
     None,
     Cube,
     Cross,
+
+    /// <summary>A torch's stick, standing up or leaning out from a wall (<see cref="Blocks.LeanOf"/>); flat in the inventory.</summary>
+    Torch,
 
     /// <summary>An item, never in the world: flat in the inventory, two crossed planes as it lies or flies.</summary>
     Item,
@@ -106,6 +131,69 @@ public static class Blocks
     /// <summary>What a block is.</summary>
     public static BlockKind Of(Block block) => Table[(int)block];
 
+    /// <summary>The most light anything gives: a lantern's. It goes a level less a block, so 14 blocks out.</summary>
+    public const int Brightest = 15;
+
+    /// <summary>
+    /// How much light a block gives, of each kind: fire, warm — a lantern's 15, a torch's
+    /// 14 — and the crystals' cold 10; none for every other block.
+    /// </summary>
+    public static (int Fire, int Cold) LightOf(Block block) => block switch
+    {
+        Block.Lantern => (Brightest, 0),
+        Block.Torch or Block.TorchNorth or Block.TorchSouth or Block.TorchEast or Block.TorchWest => (14, 0),
+        Block.Crystal => (0, 10),
+        _ => (0, 0),
+    };
+
+    /// <summary>Whether a block gives light: what a column counts, section by section, so meshing looks for lamps only where there are some.</summary>
+    public static bool Shines(Block block) => Shining[(int)block];
+
+    /// <summary>Whether a block's faces glow of themselves, as bright as their texture whatever lights them: every block that gives light.</summary>
+    public static bool Glows(Block block) => Shining[(int)block];
+
+    /// <summary>Which way a torch leans out from its wall, as a step across (x, z); none for one standing up, or anything else.</summary>
+    public static (int X, int Z) LeanOf(Block block) => block switch
+    {
+        Block.TorchNorth => (0, -1),
+        Block.TorchSouth => (0, 1),
+        Block.TorchEast => (1, 0),
+        Block.TorchWest => (-1, 0),
+        _ => (0, 0),
+    };
+
+    /// <summary>
+    /// The torch leaning out from a wall along the step (<paramref name="x"/>, <paramref name="z"/>)
+    /// across, or standing up for none: what a torch put against a block's side or top becomes.
+    /// </summary>
+    public static Block TorchLeaning(int x, int z) => (x, z) switch
+    {
+        (0, -1) => Block.TorchNorth,
+        (0, 1) => Block.TorchSouth,
+        (1, 0) => Block.TorchEast,
+        (-1, 0) => Block.TorchWest,
+        _ => Block.Torch,
+    };
+
+    /// <summary>
+    /// Where the block a block rests on is, as a step from it: a plant's, a crystal's and a standing
+    /// torch's under it, a torch on a wall's the wall behind it; none for a block that stands by
+    /// itself. Taken away, what it held goes with it.
+    /// </summary>
+    public static (int X, int Y, int Z)? HolderOf(Block block)
+    {
+        BlockKind kind = Of(block);
+        if (kind.Shape == BlockShape.Torch)
+        {
+            (int x, int z) = LeanOf(block);
+            return (-x, x == 0 && z == 0 ? -1 : 0, -z);
+        }
+
+        return kind.Shape == BlockShape.Cross ? (0, -1, 0) : null;
+    }
+
+    private static readonly bool[] Shining = [.. Enum.GetValues<Block>().Select(block => LightOf(block) != (0, 0))];
+
     /// <summary>
     /// What breaking a block gives, as the genre has it: grass its dirt, stone its cobbles, leaves,
     /// tall grass, glass and ice nothing; and what nothing breaks, air, water and bedrock, nothing.
@@ -113,6 +201,7 @@ public static class Blocks
     public static Block DropOf(Block block) => block switch
     {
         Block.Grass or Block.SnowGrass => Block.Dirt,
+        Block.TorchNorth or Block.TorchSouth or Block.TorchEast or Block.TorchWest => Block.Torch,
         Block.Stone => Block.Cobblestone,
         Block.Air or Block.Water or Block.Bedrock or Block.Leaves or Block.TallGrass or Block.Glass or Block.Ice => Block.Air,
         _ => block,
@@ -126,6 +215,9 @@ public static class Blocks
     public static float BreakSecondsOf(Block block) => block switch
     {
         Block.TallGrass or Block.FlowerRed or Block.FlowerYellow => 0f,
+        Block.Torch or Block.TorchNorth or Block.TorchSouth or Block.TorchEast or Block.TorchWest => 0f,
+        Block.Crystal => 0.45f,
+        Block.Lantern => 0.8f,
         Block.Leaves => 0.3f,
         Block.Snow => 0.35f,
         Block.Cactus => 0.4f,
@@ -156,6 +248,8 @@ public static class Blocks
             new(id, name, top, side, bottom, BlockShape.Cube, BlockLayer.Solid, Solid: true, Opaque: true);
         BlockKind Plant(Block id, string name, ImageAddress texture) =>
             new(id, name, texture, texture, texture, BlockShape.Cross, BlockLayer.Cutout, Solid: false, Opaque: false);
+        BlockKind Torch(Block id) =>
+            new(id, "Torch", Addresses.Blocks.Torch, Addresses.Blocks.Torch, Addresses.Blocks.Torch, BlockShape.Torch, BlockLayer.Cutout, Solid: false, Opaque: false);
 
         BlockKind[] table =
         [
@@ -185,6 +279,13 @@ public static class Blocks
             Cube(Block.Glass, "Glass", Addresses.Blocks.Glass, BlockLayer.Cutout, opaque: false),
             Cube(Block.Bricks, "Bricks", Addresses.Blocks.Bricks),
             new(Block.Rocket, "Rocket", null, Addresses.Blocks.Rocket, null, BlockShape.Item, BlockLayer.Cutout, Solid: false, Opaque: false),
+            Torch(Block.Torch),
+            Torch(Block.TorchNorth),
+            Torch(Block.TorchSouth),
+            Torch(Block.TorchEast),
+            Torch(Block.TorchWest),
+            Cube(Block.Lantern, "Lantern", Addresses.Blocks.Lantern),
+            Plant(Block.Crystal, "Crystal", Addresses.Blocks.Crystal),
         ];
 
         for (int i = 0; i < table.Length; i++)

@@ -226,6 +226,7 @@ public sealed class Game : IPlugin
             {
                 seen = View(world, seen);
                 Sky.Step(world);
+                atlas.Daylight(world, Sky.Daylight);
                 bool under = Air(world, streamer);
                 Clouds.Step(world, streamer.Terrain.Seed, Sky.Color, under);
             }

@@ -1,0 +1,14 @@
+{
+  "version": 3,
+  "guid": "2f2d745555404d12bd039d089ae3fe1d",
+  "import": {
+    "filter": "point",
+    "wrap": "clamp",
+    "mipmaps": "off",
+    "compression": "uncompressed"
+  },
+  "address": "blocks/torch.png",
+  "labels": [
+    "blocks"
+  ]
+}

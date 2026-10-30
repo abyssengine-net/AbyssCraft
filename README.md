@@ -19,8 +19,8 @@ the browser with it.
 ## What is in it
 
 - **An endless world from a seed**: plains, forests, deserts, snowy taiga and mountains, with seas,
-  beaches, trees, flowers and tall grass. Caves wind through the rock, with caverns deep down and
-  veins of coal, iron and gold.
+  beaches, trees, flowers and tall grass. Caves wind through the rock, with caverns deep down,
+  veins of coal, iron and gold, and crystals glowing pale blue on the floors of the deepest.
 - **Water and ice**: the water's ripples drift as it moves, and ice shines in the sun and the
   moonlight as the water does.
 - **Day and night**: a day lasts twenty minutes. The sun and the moon cross the sky, the stars come
@@ -29,6 +29,10 @@ the browser with it.
   by pressing Jump twice quickly.
 - **Building**: dig blocks out, each taking as long as it is hard, cracking as it goes and dropping
   as an item to pick up, and place them, with a 36-slot inventory and a 9-slot hotbar.
+- **Light**: torches stand on a block or lean out from its side, and a lantern block glows; each
+  lights the blocks round it warm, as far as fourteen blocks, by night and in caves, and the crystals
+  light theirs cold. A new world starts with 64 torches and 16 lanterns; a torch drops when the block
+  holding it is broken.
 - **Rockets**: a new world starts with 64. Held, Use fires one straight ahead, trailing smoke; it
   goes off at the first thing it meets, or after four seconds in the air, clearing the blocks within
   six and a half of it in fire and smoke and throwing back anything near.
@@ -94,7 +98,7 @@ the editor; the packages it uses, Physics 3D and Physics 2D, are restored from
 | --- | --- |
 | `assets/` | The block textures, sounds, menus and their styles, the font, the scene and the effects |
 | `scripts/` | The game's C#: terrain, meshing, lighting, the player, the inventory, menus and saves |
-| `shaders/` | The game's own WGSL shaders: the sun, the stars and the clouds |
+| `shaders/` | The game's own WGSL shaders: the terrain, lit by the sky, fire and crystals; the sun, the stars and the clouds |
 | `settings/` | The project's settings: Player, the build, input, the interface and packages |
 | `tools/` | The programs that draw the block textures and make the sounds |
 

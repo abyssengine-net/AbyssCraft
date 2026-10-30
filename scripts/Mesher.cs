@@ -1,3 +1,4 @@
+using System.Numerics;
 using Abyss.Core;
 using Abyss.Physics3D;
 
@@ -42,6 +43,11 @@ public readonly record struct Neighborhood(Column[] Columns)
 /// sixth less a block, through air only: so a cave is dark, its mouth dim, and the ground under a
 /// floating block in soft shade rather than black. The genre's skylight, without its flood fill.
 /// </summary>
+/// <remarks>
+/// And the lamps' light, fire's and the crystals' apart (<see cref="Blocks.LightOf"/>): flooded out
+/// from every lamp near enough to reach the section, a level less a block through whatever is not
+/// opaque, once, as the first face asks; a section with no lamp within reach floods nothing.
+/// </remarks>
 public sealed class SectionLight
 {
     /// <summary>The least light anything has: deep in a cave, under no sky.</summary>
@@ -52,11 +58,23 @@ public sealed class SectionLight
 
     private const int Side = Column.Size + 2;
 
+    // How far round the cells a face reads lamps are looked for: as far as the brightest one's light
+    // goes. The flood covers the section, a block round it, and that.
+    private const int Margin = Blocks.Brightest - 1;
+    private const int Low = -1 - Margin;
+    private const int High = Column.Size + Margin;
+    private const int Box = High - Low + 1;
+
+    private static readonly (int X, int Y, int Z)[] Steps = [(1, 0, 0), (-1, 0, 0), (0, 1, 0), (0, -1, 0), (0, 0, 1), (0, 0, -1)];
+
     private static readonly (int X, int Z)[] Ways = [(1, 0), (-1, 0), (0, 1), (0, -1)];
 
     private readonly Neighborhood _around;
     private readonly int _bottom;
     private readonly float[] _light = new float[Side * Side * Side];
+    private byte[]? _fire;
+    private byte[]? _cold;
+    private bool _flooded;
 
     /// <summary>The light of the section of <paramref name="around"/>'s middle column whose lowest block is at <paramref name="bottom"/>.</summary>
     public SectionLight(Neighborhood around, int bottom)
@@ -76,6 +94,125 @@ public sealed class SectionLight
         }
 
         return _light[at];
+    }
+
+    /// <summary>How much fire's light reaches (x, y, z), as <see cref="At"/> takes it, from 0 to 1: a torch's own cell 14 of 15.</summary>
+    public float FireAt(int x, int y, int z)
+    {
+        Flood();
+        return _fire is null ? 0f : _fire[Cell(x, y, z)] / (float)Blocks.Brightest;
+    }
+
+    /// <summary>How much of the crystals' light reaches (x, y, z), from 0 to 1.</summary>
+    public float ColdAt(int x, int y, int z)
+    {
+        Flood();
+        return _cold is null ? 0f : _cold[Cell(x, y, z)] / (float)Blocks.Brightest;
+    }
+
+    private int Cell(int x, int y, int z) => ((((y - _bottom - Low) * Box) + z - Low) * Box) + x - Low;
+
+    // Every lamp in reach, from the sections of the nine columns that have any, flooded outward.
+    private void Flood()
+    {
+        if (_flooded)
+        {
+            return;
+        }
+
+        _flooded = true;
+        int from = Math.Max(0, _bottom + Low), to = Math.Min(Column.Height - 1, _bottom + High);
+        List<(int X, int Y, int Z, int Level)>? fire = null, cold = null;
+        for (int dz = -1; dz <= 1; dz++)
+        {
+            for (int dx = -1; dx <= 1; dx++)
+            {
+                Column column = _around.Columns[((dz + 1) * 3) + dx + 1];
+                for (int section = from / Column.SectionHeight; section <= to / Column.SectionHeight; section++)
+                {
+                    if (column.Shining[section] == 0)
+                    {
+                        continue;
+                    }
+
+                    int top = Math.Min(to, ((section + 1) * Column.SectionHeight) - 1);
+                    for (int y = Math.Max(from, section * Column.SectionHeight); y <= top; y++)
+                    {
+                        for (int z = 0; z < Column.Size; z++)
+                        {
+                            for (int x = 0; x < Column.Size; x++)
+                            {
+                                (int ax, int az) = (x + (dx * Column.Size), z + (dz * Column.Size));
+                                Block block = column[x, y, z];
+                                if (ax < Low || ax > High || az < Low || az > High || !Blocks.Shines(block))
+                                {
+                                    continue;
+                                }
+
+                                (int warm, int chill) = Blocks.LightOf(block);
+                                if (warm > 0)
+                                {
+                                    (fire ??= []).Add((ax, y, az, warm));
+                                }
+
+                                if (chill > 0)
+                                {
+                                    (cold ??= []).Add((ax, y, az, chill));
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        _fire = fire is null ? null : Spread(fire);
+        _cold = cold is null ? null : Spread(cold);
+    }
+
+    // The light of the lamps given, from each, a level less a step into each cell that is not opaque.
+    private byte[] Spread(List<(int X, int Y, int Z, int Level)> lamps)
+    {
+        byte[] levels = new byte[Box * Box * Box];
+        var queue = new Queue<(int X, int Y, int Z)>();
+        foreach ((int x, int y, int z, int level) in lamps)
+        {
+            int cell = Cell(x, y, z);
+            if (levels[cell] < level)
+            {
+                levels[cell] = (byte)level;
+                queue.Enqueue((x, y, z));
+            }
+        }
+
+        while (queue.TryDequeue(out (int X, int Y, int Z) at))
+        {
+            int next = levels[Cell(at.X, at.Y, at.Z)] - 1;
+            if (next <= 0)
+            {
+                continue;
+            }
+
+            foreach ((int sx, int sy, int sz) in Steps)
+            {
+                (int x, int y, int z) = (at.X + sx, at.Y + sy, at.Z + sz);
+                if (x < Low || x > High || z < Low || z > High || y < _bottom + Low || y > _bottom + High || (uint)y >= Column.Height)
+                {
+                    continue;
+                }
+
+                int cell = Cell(x, y, z);
+                if (levels[cell] >= next || Blocks.Of(_around.At(x, y, z)).Opaque)
+                {
+                    continue;
+                }
+
+                levels[cell] = (byte)next;
+                queue.Enqueue((x, y, z));
+            }
+        }
+
+        return levels;
     }
 
     private float Find(int x, int y, int z)
@@ -146,11 +283,38 @@ public sealed class MeshBuilder
     };
 
     /// <summary>
+    /// A corner of the terrain's light, as its shader reads the vertex color: the sky's light in red,
+    /// fire's in green and the crystals' in blue, each from 0 to 1, and how much the blocks round it
+    /// hide it in alpha (<c>shaders/terrain.wgsl</c>).
+    /// </summary>
+    public static uint Lit(float sky, float fire, float cold, float occlusion) =>
+        Byte(sky) | (Byte(fire) << 8) | (Byte(cold) << 16) | (Byte(occlusion) << 24);
+
+    /// <summary>A corner of a face that glows of itself: an alpha the shader takes as none of the blocks' shade can be.</summary>
+    public const uint Glow = 0x300000FFu;
+
+    /// <summary>
     /// A quad of four corners counterclockwise seen from its front, each with its texture coordinate
-    /// and shade; split along the diagonal its corners' shades agree on, so occlusion runs smooth
-    /// rather than in a crease.
+    /// and shade, gray; see the other.
     /// </summary>
     public void Quad(ReadOnlySpan<float> corners, float nx, float ny, float nz, ReadOnlySpan<float> uvs, ReadOnlySpan<float> shades)
+    {
+        Span<uint> colors = stackalloc uint[4];
+        for (int i = 0; i < 4; i++)
+        {
+            uint light = Byte(shades[i]);
+            colors[i] = 0xFF000000u | (light << 16) | (light << 8) | light;
+        }
+
+        Quad(corners, nx, ny, nz, uvs, colors);
+    }
+
+    /// <summary>
+    /// A quad of four corners counterclockwise seen from its front, each with its texture coordinate
+    /// and color; split along the diagonal its corners' light agrees on, so occlusion runs smooth
+    /// rather than in a crease.
+    /// </summary>
+    public void Quad(ReadOnlySpan<float> corners, float nx, float ny, float nz, ReadOnlySpan<float> uvs, ReadOnlySpan<uint> colors)
     {
         Grow();
         int first = Vertices;
@@ -165,17 +329,21 @@ public sealed class MeshBuilder
             _normals[(v * 3) + 2] = nz;
             _uvs[v * 2] = uvs[i * 2];
             _uvs[(v * 2) + 1] = uvs[(i * 2) + 1];
-            uint light = (uint)Math.Clamp(shades[i] * 255f, 0f, 255f);
-            _colors[v] = 0xFF000000u | (light << 16) | (light << 8) | light;
+            _colors[v] = colors[i];
         }
 
         Vertices += 4;
         uint a = (uint)first;
-        bool flip = shades[0] + shades[2] < shades[1] + shades[3];
+        bool flip = Bright(colors[0]) + Bright(colors[2]) < Bright(colors[1]) + Bright(colors[3]);
         ReadOnlySpan<uint> order = flip ? [a + 1, a + 2, a + 3, a + 1, a + 3, a] : [a, a + 1, a + 2, a, a + 2, a + 3];
         order.CopyTo(_indices.AsSpan(Indices));
         Indices += 6;
     }
+
+    private static uint Byte(float value) => (uint)Math.Clamp((value * 255f) + 0.5f, 0f, 255f);
+
+    // How bright a corner is, roughly: its light, all three kinds, shaded.
+    private static uint Bright(uint color) => ((color & 0xFF) + ((color >> 8) & 0xFF) + ((color >> 16) & 0xFF)) * (color >> 24);
 
     private void Grow()
     {
@@ -287,7 +455,7 @@ public static class Mesher
         Span<float> shades = stackalloc float[4];
         shades.Fill(1f);
         float half = size / 2f;
-        if (kind.Shape is BlockShape.Cross or BlockShape.Item)
+        if (kind.Shape is BlockShape.Cross or BlockShape.Item or BlockShape.Torch)
         {
             Texture(atlas.Rect(kind.Side), uvs);
             ReadOnlySpan<float> first = [-half, -half, -half, half, -half, half, half, half, half, -half, half, -half];
@@ -337,7 +505,7 @@ public static class Mesher
 
         Span<float> corners = stackalloc float[12];
         Span<float> uvs = stackalloc float[8];
-        Span<float> shades = stackalloc float[4];
+        Span<uint> colors = stackalloc uint[4];
         int bottom = section * Column.SectionHeight;
         var light = new SectionLight(around, bottom);
         for (int y = bottom; y < bottom + Column.SectionHeight; y++)
@@ -362,7 +530,14 @@ public static class Mesher
                     int localY = y - bottom;
                     if (kind.Shape == BlockShape.Cross)
                     {
-                        Cross(into, atlas.Rect(kind.Side), x, localY, z, light.At(x, y, z), corners, uvs, shades);
+                        uint lit = Blocks.Glows(block) ? MeshBuilder.Glow : MeshBuilder.Lit(light.At(x, y, z), light.FireAt(x, y, z), light.ColdAt(x, y, z), 1f);
+                        Cross(into, atlas.Rect(kind.Side), x, localY, z, lit, corners, uvs, colors);
+                        continue;
+                    }
+
+                    if (kind.Shape == BlockShape.Torch)
+                    {
+                        Torch(into, atlas.Rect(kind.Side), x, localY, z, Blocks.LeanOf(block), corners, uvs, colors);
                         continue;
                     }
 
@@ -378,16 +553,20 @@ public static class Mesher
                         TileRect rect = atlas.Rect(face.Side switch { Side.Top => kind.Top, Side.Bottom => kind.Bottom, _ => kind.Side });
                         Corners(face, x, localY, z, top, corners);
                         Texture(rect, uvs);
-                        if (kind.Layer == BlockLayer.Water)
+                        if (Blocks.Glows(block))
                         {
-                            shades.Fill(1f);
+                            colors.Fill(MeshBuilder.Glow);
+                        }
+                        else if (kind.Layer == BlockLayer.Water)
+                        {
+                            colors.Fill(MeshBuilder.Lit(1f, light.FireAt(x, y, z), light.ColdAt(x, y, z), 1f));
                         }
                         else
                         {
-                            Shade(around, light, face, x, y, z, shades);
+                            Shade(around, light, face, x, y, z, colors);
                         }
 
-                        into.Quad(corners, face.Nx, face.Ny, face.Nz, uvs, shades);
+                        into.Quad(corners, face.Nx, face.Ny, face.Nz, uvs, colors);
                     }
                 }
             }
@@ -438,11 +617,10 @@ public static class Mesher
 
     // Each corner's light: the two blocks beside it and the one diagonal to it, in the layer the face
     // looks into, darken it; both sides filled hide the diagonal, as it cannot be seen past them. And
-    // as much of the sky's light as reaches the open cells round the corner, as one.
-    private static void Shade(Neighborhood around, SectionLight light, Face face, int x, int y, int z, Span<float> shades)
+    // as much of the sky's light, and of each lamp's, as reaches the open cells round the corner, as one.
+    private static void Shade(Neighborhood around, SectionLight light, Face face, int x, int y, int z, Span<uint> colors)
     {
         int fx = x + face.Nx, fy = y + face.Ny, fz = z + face.Nz;
-        float front = light.At(fx, fy, fz);
         for (int i = 0; i < 4; i++)
         {
             int su = i is 1 or 2 ? 1 : -1;
@@ -453,24 +631,29 @@ public static class Mesher
             bool side2 = Fills(around.At(fx + ux, fy + uy, fz + uz));
             bool corner = Fills(around.At(fx + ax + ux, fy + ay + uy, fz + az + uz));
             int open = side1 && side2 ? 0 : 3 - ((side1 ? 1 : 0) + (side2 ? 1 : 0) + (corner ? 1 : 0));
-            float sky = front;
+            (float sky, float fire, float cold) = (light.At(fx, fy, fz), light.FireAt(fx, fy, fz), light.ColdAt(fx, fy, fz));
             int cells = 1;
             if (!side1)
             {
-                (sky, cells) = (sky + light.At(fx + ax, fy + ay, fz + az), cells + 1);
+                Add(fx + ax, fy + ay, fz + az);
             }
 
             if (!side2)
             {
-                (sky, cells) = (sky + light.At(fx + ux, fy + uy, fz + uz), cells + 1);
+                Add(fx + ux, fy + uy, fz + uz);
             }
 
             if (!corner && !(side1 && side2))
             {
-                (sky, cells) = (sky + light.At(fx + ax + ux, fy + ay + uy, fz + az + uz), cells + 1);
+                Add(fx + ax + ux, fy + ay + uy, fz + az + uz);
             }
 
-            shades[i] = Occlusion[open] * (sky / cells);
+            colors[i] = MeshBuilder.Lit(sky / cells, fire / cells, cold / cells, Occlusion[open]);
+
+            void Add(int cx, int cy, int cz)
+            {
+                (sky, fire, cold, cells) = (sky + light.At(cx, cy, cz), fire + light.FireAt(cx, cy, cz), cold + light.ColdAt(cx, cy, cz), cells + 1);
+            }
         }
     }
 
@@ -598,8 +781,8 @@ public static class Mesher
 
     private static bool Solid(Block block) => Blocks.Of(block).Solid;
 
-    // A plant: two planes crossing on the block's diagonals, as lit as the sky reaches it, seen from both sides.
-    private static void Cross(MeshBuilder into, TileRect rect, int x, int y, int z, float lit, Span<float> corners, Span<float> uvs, Span<float> shades)
+    // A plant: two planes crossing on the block's diagonals, as lit as its cell is, seen from both sides.
+    private static void Cross(MeshBuilder into, TileRect rect, int x, int y, int z, uint lit, Span<float> corners, Span<float> uvs, Span<uint> shades)
     {
         Texture(rect, uvs);
         shades.Fill(lit);
@@ -610,6 +793,65 @@ public static class Mesher
         into.Quad(corners, 0f, 1f, 0f, uvs, shades);
         second.CopyTo(corners);
         into.Quad(corners, 0f, 1f, 0f, uvs, shades);
+    }
+
+    // A torch: a stick two texels square and ten tall, out of columns 7 and 8 of its texture with the
+    // burning end at its top, glowing. Standing up in the middle of its block, or leaning out an
+    // eighth of a half turn from the wall behind it, its foot against the wall three texels up.
+    private static void Torch(MeshBuilder into, TileRect rect, int x, int y, int z, (int X, int Z) lean, Span<float> corners, Span<float> uvs, Span<uint> colors)
+    {
+        const float Thick = 2f / 16f, Tall = 10f / 16f;
+        bool standing = lean == (0, 0);
+        (float sin, float cos) = MathF.SinCos(standing ? 0f : MathF.PI / 8f);
+        (float lx, float lz) = standing ? (1f, 0f) : (lean.X, lean.Z);
+        Vector3 foot = standing
+            ? new Vector3(x + 0.5f, y, z + 0.5f)
+            : new Vector3(x + 0.5f - (lean.X * (0.5f - (Thick / 2f))), y + (3f / 16f), z + 0.5f - (lean.Z * (0.5f - (Thick / 2f))));
+        colors.Fill(MeshBuilder.Glow);
+
+        foreach (Face face in Faces)
+        {
+            // The face of the upright stick round its foot, then leaned over, about the line across the lean.
+            for (int i = 0; i < 4; i++)
+            {
+                int across = i is 1 or 2 ? 1 : 0;
+                int up = i >= 2 ? 1 : 0;
+                float px = (face.Base.X + (across * face.Across.X) + (up * face.Up.X) - 0.5f) * Thick;
+                float py = (face.Base.Y + (across * face.Across.Y) + (up * face.Up.Y)) * Tall;
+                float pz = (face.Base.Z + (across * face.Across.Z) + (up * face.Up.Z) - 0.5f) * Thick;
+                Vector3 at = foot + Leaned(px, py, pz);
+                (corners[i * 3], corners[(i * 3) + 1], corners[(i * 3) + 2]) = (at.X, at.Y, at.Z);
+            }
+
+            Vector3 normal = Leaned(face.Nx, face.Ny, face.Nz);
+            Texture(face.Side switch
+            {
+                Side.Top => Texel(rect, 7, 6, 9, 8),
+                Side.Bottom => Texel(rect, 7, 14, 9, 16),
+                _ => Texel(rect, 7, 6, 9, 16),
+            }, uvs);
+            into.Quad(corners, normal.X, normal.Y, normal.Z, uvs, colors);
+        }
+
+        // A point about the foot turned so the stick's top goes out along the lean.
+        Vector3 Leaned(float px, float py, float pz)
+        {
+            float along = (px * lx) + (pz * lz);
+            float side = (pz * lx) - (px * lz);
+            (float along2, float up2) = ((along * cos) + (py * sin), (py * cos) - (along * sin));
+            return new Vector3((along2 * lx) - (side * lz), up2, (along2 * lz) + (side * lx));
+        }
+    }
+
+    // The part of a tile from texel (left, top) to before (right, bottom).
+    private static TileRect Texel(TileRect tile, int left, int top, int right, int bottom)
+    {
+        float width = tile.U1 - tile.U0, height = tile.V1 - tile.V0;
+        return new TileRect(
+            tile.U0 + (width * left / BlockAtlas.Tile),
+            tile.V0 + (height * top / BlockAtlas.Tile),
+            tile.U0 + (width * right / BlockAtlas.Tile),
+            tile.V0 + (height * bottom / BlockAtlas.Tile));
     }
 
     private enum Side : byte

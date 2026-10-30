@@ -217,6 +217,7 @@ public sealed class Streamer
             return false;
         }
 
+        Block was = column[x - (at.X * Column.Size), y, z - (at.Z * Column.Size)];
         column[x - (at.X * Column.Size), y, z - (at.Z * Column.Size)] = block;
         loaded.Edited = true;
         (int skyWas, int skyNow) = column.SkyChanged(x - (at.X * Column.Size), y, z - (at.Z * Column.Size));
@@ -238,6 +239,26 @@ public sealed class Streamer
                     if ((uint)(y + dy) < Column.Height)
                     {
                         _changed.Add((near, (y + dy) / Column.SectionHeight));
+                    }
+                }
+            }
+        }
+
+        // A lamp put down or taken away, or anything put or taken where a lamp's light may reach: the
+        // lamps' light changed as far round as it goes.
+        if (Blocks.Shines(was) || Blocks.Shines(block) || LampsNear(x, y, z))
+        {
+            int reach = Blocks.Brightest + 1;
+            for (int cz = FloorDiv(z - reach, Column.Size); cz <= FloorDiv(z + reach, Column.Size); cz++)
+            {
+                for (int cx = FloorDiv(x - reach, Column.Size); cx <= FloorDiv(x + reach, Column.Size); cx++)
+                {
+                    if (_columns.TryGetValue((cx, cz), out Loaded? near) && near.Version != 0)
+                    {
+                        for (int section = Math.Max(0, y - reach) / Column.SectionHeight; section <= Math.Min(Column.Height - 1, y + reach) / Column.SectionHeight; section++)
+                        {
+                            _changed.Add((near, section));
+                        }
                     }
                 }
             }
@@ -266,6 +287,52 @@ public sealed class Streamer
         }
 
         return true;
+    }
+
+    /// <summary>
+    /// Takes away what the block at (x, y, z), gone, held up — a plant or a torch standing on it, a
+    /// torch on its side (<see cref="Blocks.HolderOf"/>) — and adds each to <paramref name="fell"/>
+    /// with what it was, for its drop.
+    /// </summary>
+    public void LetFall(int x, int y, int z, List<(int X, int Y, int Z, Block Block)> fell)
+    {
+        foreach ((int dx, int dy, int dz) in Held)
+        {
+            Block there = BlockAt(x + dx, y + dy, z + dz);
+            if (Blocks.HolderOf(there) is { } holder && holder == (-dx, -dy, -dz) && SetBlock(x + dx, y + dy, z + dz, Block.Air))
+            {
+                fell.Add((x + dx, y + dy, z + dz, there));
+            }
+        }
+    }
+
+    // Where what a block holds up can be: on it, and on its four sides.
+    private static readonly (int X, int Y, int Z)[] Held = [(0, 1, 0), (1, 0, 0), (-1, 0, 0), (0, 0, 1), (0, 0, -1)];
+
+    // Whether a lamp may be near enough to (x, y, z) for its light to reach: one in a section of the
+    // nine columns round it within a lamp's reach above or below.
+    private bool LampsNear(int x, int y, int z)
+    {
+        (int X, int Z) middle = (FloorDiv(x, Column.Size), FloorDiv(z, Column.Size));
+        int low = Math.Max(0, y - Blocks.Brightest) / Column.SectionHeight, high = Math.Min(Column.Height - 1, y + Blocks.Brightest) / Column.SectionHeight;
+        for (int dz = -1; dz <= 1; dz++)
+        {
+            for (int dx = -1; dx <= 1; dx++)
+            {
+                if (_columns.TryGetValue((middle.X + dx, middle.Z + dz), out Loaded? near) && near.Data is Column column)
+                {
+                    for (int section = low; section <= high; section++)
+                    {
+                        if (column.Shining[section] > 0)
+                        {
+                            return true;
+                        }
+                    }
+                }
+            }
+        }
+
+        return false;
     }
 
     // Every column within the view distance and a ring more, nearest the center first.

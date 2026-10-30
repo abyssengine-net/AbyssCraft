@@ -69,10 +69,10 @@ public static class Sounds
         s_random = new GameRandom(20261030);
     }
 
-    /// <summary>A block broken at (x, y, z): glass and ice shatter.</summary>
+    /// <summary>A block broken at (x, y, z): glass, ice, crystals and a lantern's panes shatter.</summary>
     public static void Broken(World world, Block block, int x, int y, int z)
     {
-        AudioClipId[]? clips = block is Block.Glass or Block.Ice ? s_glass : DigsOf(block);
+        AudioClipId[]? clips = block is Block.Glass or Block.Ice or Block.Crystal or Block.Lantern ? s_glass : DigsOf(block);
         Play(world, clips, Middle(x, y, z), volume: 1f, pitch: s_random.Range(0.75f, 0.9f));
     }
 
@@ -128,12 +128,13 @@ public static class Sounds
 
     private static AudioClipId[]? StepsOf(Block block) => MaterialOf(block) is Material material && s_steps.Length > 0 ? s_steps[(int)material] : null;
 
-    // Ice and glass sound as stone underfoot and put down, as the genre's do; water and air as nothing.
+    // Ice, glass, crystals and lanterns sound as stone underfoot and put down, as the genre's do, and a
+    // torch as wood; water and air as nothing.
     private static Material? MaterialOf(Block block) => block switch
     {
         Block.Stone or Block.Cobblestone or Block.Bedrock or Block.Sandstone or Block.CoalOre or Block.IronOre or Block.GoldOre
-            or Block.Bricks or Block.Ice or Block.Glass => Material.Stone,
-        Block.Log or Block.Planks => Material.Wood,
+            or Block.Bricks or Block.Ice or Block.Glass or Block.Crystal or Block.Lantern => Material.Stone,
+        Block.Log or Block.Planks or Block.Torch or Block.TorchNorth or Block.TorchSouth or Block.TorchEast or Block.TorchWest => Material.Wood,
         Block.Dirt => Material.Dirt,
         Block.Gravel => Material.Gravel,
         Block.Grass or Block.Leaves or Block.TallGrass or Block.FlowerRed or Block.FlowerYellow or Block.Cactus => Material.Grass,

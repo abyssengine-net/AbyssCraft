@@ -234,9 +234,9 @@ public static class Hands
         }
     }
 
-    // Bedrock stays; a plant standing on what is broken goes with it, having nothing to stand on;
-    // and what each gives drops where it was, to be picked up. It is heard, and flies apart in bits
-    // shaded as deep under the sky as it was.
+    // Bedrock stays; a plant or a torch standing on what is broken, or a torch on its side, goes with
+    // it, having nothing to hold it; and what each gives drops where it was, to be picked up. It is
+    // heard, and flies apart in bits shaded as deep under the sky as it was.
     private static bool Break(World world, Streamer streamer, Target at)
     {
         Block broken = streamer.BlockAt(at.X, at.Y, at.Z);
@@ -250,18 +250,20 @@ public static class Hands
         Sounds.Broken(world, broken, at.X, at.Y, at.Z);
         Bits.Burst(world, broken, at.X, at.Y, at.Z, streamer.SkyLightAt(at.X, at.Y, at.Z));
         Sea.Opened(at.X, at.Y, at.Z);
-        Block above = streamer.BlockAt(at.X, at.Y + 1, at.Z);
-        if (Blocks.Of(above).Shape == BlockShape.Cross)
+        var fell = new List<(int X, int Y, int Z, Block Block)>();
+        streamer.LetFall(at.X, at.Y, at.Z, fell);
+        foreach ((int x, int y, int z, Block held) in fell)
         {
-            streamer.SetBlock(at.X, at.Y + 1, at.Z, Block.Air);
-            Drops.Burst(world, Blocks.DropOf(above), at.X, at.Y + 1, at.Z);
+            Drops.Burst(world, Blocks.DropOf(held), x, y, z);
         }
 
         return true;
     }
 
     // The block held, against the side looked at, into air, water or a plant, and never into the
-    // player; one fewer held for it, and heard. An item, which is no block, is never placed.
+    // player; one fewer held for it, and heard. An item, which is no block, is never placed. A torch
+    // stands on a block's top or leans out from its side, on a block that is solid and whole, and
+    // never under one or in water.
     private static bool Place(World world, Streamer streamer, Target at)
     {
         if (Holding == Block.Air || Blocks.Of(Holding).Shape == BlockShape.Item)
@@ -272,12 +274,24 @@ public static class Hands
         (int x, int y, int z) = (at.X + at.Nx, at.Y + at.Ny, at.Z + at.Nz);
         BlockKind there = Blocks.Of(streamer.BlockAt(x, y, z));
         bool room = there.Id is Block.Air or Block.Water || there.Shape == BlockShape.Cross;
-        if (!room || (Blocks.Of(Holding).Solid && Players.Overlaps(x, y, z)) || !streamer.SetBlock(x, y, z, Holding))
+        Block placed = Holding;
+        if (Blocks.Of(Holding).Shape == BlockShape.Torch)
+        {
+            BlockKind on = Blocks.Of(streamer.BlockAt(at.X, at.Y, at.Z));
+            if (at.Ny < 0 || there.Id == Block.Water || !on.Solid || !on.Opaque)
+            {
+                return false;
+            }
+
+            placed = Blocks.TorchLeaning(at.Nx, at.Nz);
+        }
+
+        if (!room || (Blocks.Of(placed).Solid && Players.Overlaps(x, y, z)) || !streamer.SetBlock(x, y, z, placed))
         {
             return false;
         }
 
-        Sounds.Placed(world, Holding, x, y, z);
+        Sounds.Placed(world, placed, x, y, z);
         Inventory.TakeHeld();
         return true;
     }
