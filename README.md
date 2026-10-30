@@ -1,0 +1,112 @@
+# AbyssCraft
+
+A voxel sandbox game made with [AbyssEngine](https://abyssengine.net): an endless world of blocks to
+explore, dig into and build on. It is the engine's demo game, built to show what a game made with
+AbyssEngine can do and to find what the engine still needs.
+
+## Platforms
+
+| Platform | Status |
+| --- | --- |
+| Windows x64 | Builds and plays |
+| Linux x64 | Builds and plays |
+| macOS on Apple Silicon | Builds and plays |
+| Web (WebGL) | Coming soon |
+
+WebGL builds are on their way: AbyssEngine is getting a web target, and AbyssCraft will be built for
+the browser with it.
+
+## What is in it
+
+- **An endless world from a seed**: plains, forests, deserts, snowy taiga and mountains, with seas,
+  beaches, trees, flowers and tall grass. Caves wind through the rock, with caverns deep down and
+  veins of coal, iron and gold.
+- **Day and night**: a day lasts twenty minutes. The sun and the moon cross the sky, the stars come
+  out at night, and clouds drift past overhead.
+- **Moving around**: walk, sprint, jump, crouch (which stops you walking off an edge), swim, and fly
+  by pressing Jump twice quickly.
+- **Building**: break blocks and place them, with a 36-slot inventory and a 9-slot hotbar.
+- **Sounds and particles**: every block breaks and is stepped on with a sound of what it is made of,
+  and flies apart into bits that are lit like the world around them.
+- **Worlds and settings**: worlds are saved and loaded by name. View distance, field of view, mouse
+  speed, VSync, a frame cap and fullscreen can be changed at any time.
+- **A debug screen** (F3): frame rate, position, the block looked at, the world's seed and the
+  system it runs on.
+
+## Controls
+
+| Action | Keyboard and mouse | Gamepad |
+| --- | --- | --- |
+| Move | W A S D, or the arrow keys | Left stick |
+| Look | Mouse | Right stick |
+| Jump, swim up, fly up | Space | A |
+| Fly | Jump twice quickly | A twice quickly |
+| Crouch, fly down | Left Shift | Right stick press |
+| Sprint | Left Ctrl | Left stick press |
+| Break a block | Left mouse button | Right trigger |
+| Place a block | Right mouse button | Left trigger |
+| Pick a hotbar slot | 1 to 9, or the mouse wheel | Left and right bumpers |
+| Inventory | E | Y |
+| Pause | Escape | Start |
+| Debug screen | F3 | |
+
+In the inventory, drag a stack to move it, put it on a stack of the same block to add to that stack,
+or drop it on another stack to swap the two.
+
+## Saves
+
+A built game keeps its worlds and settings in its own folder:
+
+| Platform | Folder |
+| --- | --- |
+| Windows | `%LOCALAPPDATA%\Null Software\AbyssCraft` |
+| macOS | `~/Library/Application Support/Null Software/AbyssCraft` |
+| Linux | `~/.local/share/Null Software/AbyssCraft` (or under `$XDG_DATA_HOME` where it is set) |
+
+Each world is in `worlds/<name>`. Played in the editor, the game keeps its saves in the project's
+`cache/preferences` instead, so trying it there never touches a player's worlds.
+
+## Building
+
+AbyssCraft needs AbyssEngine 0.1.2, installed with AbyssHub. Open the project from AbyssHub or in
+the editor; the packages it uses, Physics 3D and Physics 2D, are restored from
+`settings/packages.json` as it opens.
+
+- **Play it in the editor**: open `scenes/Main.scene` and press Play.
+- **Build it**: File ▸ Build Settings, then Build. The game is built for the platform the editor runs
+  on, into `builds/win64`, `builds/linux64` or `builds/macos` (an app there).
+- **From the command line**: `AbyssEditor --project <the project's folder> --build` builds it the
+  same way and quits, its exit code saying whether it built.
+
+## How the project is laid out
+
+| Folder | What is in it |
+| --- | --- |
+| `assets/` | The block textures, sounds, menus and their styles, the font, the scene and the effects |
+| `scripts/` | The game's C#: terrain, meshing, lighting, the player, the inventory, menus and saves |
+| `shaders/` | The game's own WGSL shaders: the sun, the stars and the clouds |
+| `settings/` | The project's settings: Player, the build, input, the interface and packages |
+| `tools/` | The programs that draw the block textures and make the sounds |
+
+The block textures, the icon and the sounds are made by the programs in `tools/`, so the game carries
+nothing of anybody else's but its font. Run them from that folder:
+
+```
+cd tools
+dotnet run BlockTextures.cs
+dotnet run BlockSounds.cs
+```
+
+Each keeps a file somebody has changed by hand; pass `--force` to make every one again.
+
+## Credits and licenses
+
+- **Bytesized**, the font every menu is drawn in, by The Bytesized Project Authors
+  (https://github.com/balt-dev/bytesized-gf), under the SIL Open Font License 1.1:
+  `assets/fonts/Bytesized/OFL.txt`.
+- **AbyssEngine**, and the software it carries, each under its own license.
+
+Every build writes `THIRD-PARTY-NOTICES.txt` beside the game, with the license of everything it
+carries, the font's included.
+
+© Null Software LLC, 2026
