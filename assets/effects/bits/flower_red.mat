@@ -1,0 +1,16 @@
+{
+  "abyssMaterial": 2,
+  "ids": {
+    "base_color": "7aceee4f553447bb80bb53565d01e8e5"
+  },
+  "shader": "standard",
+  "textures": {
+    "base_color": "blocks/flower_red.png"
+  },
+  "values": {
+    "alpha_mode": "mask",
+    "alpha_cutoff": 0.5,
+    "perceptual_roughness": 1,
+    "reflectance": 0.15
+  }
+}

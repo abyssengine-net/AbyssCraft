@@ -8,11 +8,17 @@ partial class PauseMenu
 
     partial void OnShown() => Chosen = null;
 
-    partial void OnResumeClicked() => Chosen = PauseChoice.Resume;
+    partial void OnResumeClicked() => Choose(PauseChoice.Resume);
 
-    partial void OnSettingsClicked() => Chosen = PauseChoice.Settings;
+    partial void OnSettingsClicked() => Choose(PauseChoice.Settings);
 
-    partial void OnQuitClicked() => Chosen = PauseChoice.QuitToTitle;
+    partial void OnQuitClicked() => Choose(PauseChoice.QuitToTitle);
 
     partial void OnCancel() => Chosen = PauseChoice.Resume;
+
+    private void Choose(PauseChoice choice)
+    {
+        Sounds.Clicked();
+        Chosen = choice;
+    }
 }

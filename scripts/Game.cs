@@ -75,6 +75,8 @@ public sealed class Game : IPlugin
             Hands.Start(world);
             Sky.Start(world);
             Clouds.Start(world);
+            Sounds.Load(world);
+            Bits.Load(world);
             world.Preferences.Use<GameSettings>().Apply(world);
 
             while (true)
@@ -226,6 +228,18 @@ public sealed class Game : IPlugin
             }
 
             Hands.Step(world, streamer);
+            while (Players.BodySounds.TryDequeue(out BodySound made))
+            {
+                if (made.Kind == BodySoundKind.Splash)
+                {
+                    Sounds.Splashed(world, made.At, made.Loudness);
+                }
+                else
+                {
+                    Sounds.Stepped(world, made.Block, made.At, made.Loudness);
+                }
+            }
+
             world.Ui.Find<Hud>()?.Step(icons);
             Sea.Step(streamer, world.Time.DeltaTime);
 

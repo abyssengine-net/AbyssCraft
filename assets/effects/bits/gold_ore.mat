@@ -1,0 +1,16 @@
+{
+  "abyssMaterial": 2,
+  "ids": {
+    "base_color": "b3fa101a2bac4dc9aabbf10d15741fac"
+  },
+  "shader": "standard",
+  "textures": {
+    "base_color": "blocks/gold_ore.png"
+  },
+  "values": {
+    "alpha_mode": "mask",
+    "alpha_cutoff": 0.5,
+    "perceptual_roughness": 1,
+    "reflectance": 0.15
+  }
+}

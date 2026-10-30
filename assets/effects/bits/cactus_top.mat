@@ -1,0 +1,16 @@
+{
+  "abyssMaterial": 2,
+  "ids": {
+    "base_color": "75f3fe2ff8b6434093abc415e90e9d22"
+  },
+  "shader": "standard",
+  "textures": {
+    "base_color": "blocks/cactus_top.png"
+  },
+  "values": {
+    "alpha_mode": "mask",
+    "alpha_cutoff": 0.5,
+    "perceptual_roughness": 1,
+    "reflectance": 0.15
+  }
+}

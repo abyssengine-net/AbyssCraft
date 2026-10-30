@@ -34,7 +34,11 @@ partial class WorldsScreen
         Empty.ToggleClass("hidden", _worlds.Count > 0);
     }
 
-    partial void OnBackClicked() => Answered = true;
+    partial void OnBackClicked()
+    {
+        Sounds.Clicked();
+        Answered = true;
+    }
 
     partial void OnCancel() => Answered = true;
 }

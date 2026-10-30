@@ -1,0 +1,16 @@
+{
+  "abyssMaterial": 2,
+  "ids": {
+    "base_color": "d5d7f0c6485c4f97b1ee290755ace31d"
+  },
+  "shader": "standard",
+  "textures": {
+    "base_color": "blocks/gravel.png"
+  },
+  "values": {
+    "alpha_mode": "mask",
+    "alpha_cutoff": 0.5,
+    "perceptual_roughness": 1,
+    "reflectance": 0.15
+  }
+}

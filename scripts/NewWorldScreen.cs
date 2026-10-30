@@ -16,12 +16,17 @@ partial class NewWorldScreen
 
     partial void OnCreateClicked()
     {
+        Sounds.Clicked();
         string name = Name.Text.Trim();
         Start = new WorldStart(name.Length > 0 ? name : "New World", SeedOf(Seed.Text), null);
         Answered = true;
     }
 
-    partial void OnBackClicked() => Answered = true;
+    partial void OnBackClicked()
+    {
+        Sounds.Clicked();
+        Answered = true;
+    }
 
     partial void OnCancel() => Answered = true;
 

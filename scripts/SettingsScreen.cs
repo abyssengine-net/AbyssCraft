@@ -40,12 +40,17 @@ partial class SettingsScreen
 
     partial void OnWindowClicked() => Change(() => _settings.Fullscreen = !_settings.Fullscreen);
 
-    partial void OnDoneClicked() => Leave();
+    partial void OnDoneClicked()
+    {
+        Sounds.Clicked();
+        Leave();
+    }
 
     partial void OnCancel() => Leave();
 
     private void Change(Action change)
     {
+        Sounds.Clicked();
         change();
         _settings.Apply(World);
         Show();

@@ -1,0 +1,16 @@
+{
+  "abyssMaterial": 2,
+  "ids": {
+    "base_color": "d80fac60483c4184b1b564eaa998a1e6"
+  },
+  "shader": "standard",
+  "textures": {
+    "base_color": "blocks/bedrock.png"
+  },
+  "values": {
+    "alpha_mode": "mask",
+    "alpha_cutoff": 0.5,
+    "perceptual_roughness": 1,
+    "reflectance": 0.15
+  }
+}

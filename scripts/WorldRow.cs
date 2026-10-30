@@ -20,6 +20,7 @@ partial class WorldRow
 
     partial void OnOpenClicked()
     {
+        Sounds.Clicked();
         if (_info is not null)
         {
             _screen?.Open(_info);
@@ -28,6 +29,7 @@ partial class WorldRow
 
     partial void OnDeleteClicked()
     {
+        Sounds.Clicked();
         if (!_sure)
         {
             _sure = true;

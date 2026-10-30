@@ -1,0 +1,16 @@
+{
+  "abyssMaterial": 2,
+  "ids": {
+    "base_color": "c8b54e82b40649139cd875e5a4bf15bf"
+  },
+  "shader": "standard",
+  "textures": {
+    "base_color": "blocks/dirt.png"
+  },
+  "values": {
+    "alpha_mode": "mask",
+    "alpha_cutoff": 0.5,
+    "perceptual_roughness": 1,
+    "reflectance": 0.15
+  }
+}

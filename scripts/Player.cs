@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.Numerics;
 using System.Runtime.InteropServices;
 using Abyss.Core;
@@ -136,6 +137,22 @@ public partial struct PlayerEyes
 }
 
 /// <summary>Moves the player by its input against the blocks, and says where it is and where it looks.</summary>
+/// <summary>What a sound the player's body made was.</summary>
+public enum BodySoundKind
+{
+    /// <summary>A step walked on the ground.</summary>
+    Step,
+
+    /// <summary>Coming down onto the ground from a fall or a jump.</summary>
+    Landing,
+
+    /// <summary>Falling into water.</summary>
+    Splash,
+}
+
+/// <summary>A sound the player's body made: a step, a landing or a splash, on <paramref name="Block"/> at <paramref name="At"/>, <paramref name="Loudness"/> as loud as one usually is.</summary>
+public readonly record struct BodySound(BodySoundKind Kind, Block Block, Vector3 At, float Loudness);
+
 public static class Players
 {
     /// <summary>How high the eyes are above the feet: the camera's height in its body.</summary>
@@ -164,6 +181,9 @@ public static class Players
     // How soon after one press of Jump another starts or stops flying, in seconds: the genre's double tap.
     private const float DoubleTap = 0.3f;
 
+    // How far a step is, walked on the ground: a step's sound each, the genre's pace.
+    private const float StepLength = 1.67f;
+
     private static bool s_jump;
     private static float s_sinceJump = float.MaxValue;
     private static bool s_toggleFlying;
@@ -171,6 +191,7 @@ public static class Players
     private static (float Yaw, float Pitch)? s_face;
     private static bool s_exact;
     private static Vector3 s_spawn = new(0.5f, 120f, 0.5f);
+    private static float s_walked;
 
     /// <summary>Where the player is put as the world starts, a column of dry land near the middle: where its feet are, and the world made round them, until it is.</summary>
     public static Vector3 Spawn
@@ -211,6 +232,9 @@ public static class Players
     /// down with Crouch, until Jump is pressed twice again or it comes down on the ground.
     /// </summary>
     public static bool Flying { get; private set; }
+
+/// <summary>What the player's body made heard since the game last asked: steps, landings and splashes, which the game plays on the engine's thread (see <see cref="Sounds"/>).</summary>
+    public static ConcurrentQueue<BodySound> BodySounds { get; } = new();
 
     /// <summary>Whether the player's body is in water after the last step.</summary>
     public static bool Swimming { get; private set; }
@@ -351,6 +375,7 @@ public static class Players
                         wish = Vector3.Normalize(wish);
                     }
 
+                    bool wasSwimming = who.Swimming;
                     who.Swimming = !Flying && streamer.BlockAt((int)MathF.Floor(who.Current.X), (int)MathF.Floor(who.Current.Y + 0.4f), (int)MathF.Floor(who.Current.Z)) == Block.Water;
                     Swimming = who.Swimming;
                     if (Flying)
@@ -367,9 +392,11 @@ public static class Players
                             : 0f;
                     }
 
+                    (bool wasGround, float falling) = (who.OnGround, who.Velocity.Y);
                     who.Previous = who.Current;
                     Move(streamer, ref who, who.Velocity * step);
                     Feet = who.Current;
+                    Hear(streamer, ref who, wasGround, wasSwimming, falling);
 
                     // Brought down onto the ground, it walks again, as the genre's flight ends.
                     if (Flying && who.OnGround)
@@ -395,10 +422,48 @@ public static class Players
         (Flying, s_toggleFlying, s_sinceJump) = (saved?.Flying ?? false, false, float.MaxValue);
     }
 
+    // What the body made heard this step: a splash as it falls into water, a landing as it comes
+    // down onto the ground from a fall or a jump, and a step for every step's length walked on the
+    // ground, none crouching, as the genre's sneaking is silent.
+    private static void Hear(Streamer streamer, ref Player who, bool wasGround, bool wasSwimming, float falling)
+    {
+        if (!wasSwimming && who.Swimming && falling < -3f)
+        {
+            BodySounds.Enqueue(new BodySound(BodySoundKind.Splash, Block.Water, who.Current, Math.Clamp(-falling / 10f, 0.5f, 1.5f)));
+        }
+
+        if (!who.OnGround || who.Swimming || Flying)
+        {
+            return;
+        }
+
+        Block under = streamer.BlockAt((int)MathF.Floor(who.Current.X), (int)MathF.Floor(who.Current.Y - 0.05f), (int)MathF.Floor(who.Current.Z));
+        if (!wasGround && falling < -5f)
+        {
+            BodySounds.Enqueue(new BodySound(BodySoundKind.Landing, under, who.Current, Math.Clamp(-falling / 10f, 0.8f, 1.6f)));
+            s_walked = 0f;
+            return;
+        }
+
+        if (Crouching)
+        {
+            return;
+        }
+
+        s_walked += new Vector2(who.Current.X - who.Previous.X, who.Current.Z - who.Previous.Z).Length();
+        if (s_walked >= StepLength)
+        {
+            s_walked -= StepLength;
+            BodySounds.Enqueue(new BodySound(BodySoundKind.Step, under, who.Current, 1f));
+        }
+    }
+
     // Everything a play left here, as a game on its own starts: the editor plays a game again with
     // what its last play left in its statics.
     private static void Reset()
     {
+        s_walked = 0f;
+        BodySounds.Clear();
         (s_jump, s_toggleFlying, s_sinceJump, Flying, Swimming) = (false, false, float.MaxValue, false, false);
         Spawn = new Vector3(0.5f, 120f, 0.5f);
         (s_place, s_face, s_exact, Yaw, Pitch) = (false, null, false, 0f, 0f);

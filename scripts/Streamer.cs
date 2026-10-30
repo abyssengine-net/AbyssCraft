@@ -167,6 +167,23 @@ public sealed class Streamer
             : Block.Air;
     }
 
+    /// <summary>
+    /// How much of the sky's light reaches the block at a world position, as the blocks are shaded:
+    /// all of it above where the sky reaches down to, a sixth less a block below, never less than
+    /// <see cref="SectionLight.Darkest"/>; all of it where no column is generated.
+    /// </summary>
+    public float SkyLightAt(int x, int y, int z)
+    {
+        (int X, int Z) at = (FloorDiv(x, Column.Size), FloorDiv(z, Column.Size));
+        if (!_columns.TryGetValue(at, out Loaded? loaded) || loaded.Data is not Column column)
+        {
+            return 1f;
+        }
+
+        int sky = column.SkyAt(x - (at.X * Column.Size), z - (at.Z * Column.Size));
+        return y > sky ? 1f : MathF.Max(SectionLight.Darkest, 1f - ((sky - y) / 6f));
+    }
+
     /// <summary>The highest block that is not air at a world column, or -1 where none is generated.</summary>
     public int TopAt(int x, int z)
     {

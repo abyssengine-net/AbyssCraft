@@ -98,11 +98,11 @@ public static class Hands
 
         // A block broken or placed waits its time before the next; one that could not be, as a block
         // placed under the player while it is still in the way, waits for nothing.
-        if (s_breaking && s_breakWait <= 0f && Break(streamer, target))
+        if (s_breaking && s_breakWait <= 0f && Break(world, streamer, target))
         {
             s_breakWait = BreakEvery;
         }
-        else if (s_placing && s_placeWait <= 0f && Place(streamer, target))
+        else if (s_placing && s_placeWait <= 0f && Place(world, streamer, target))
         {
             s_placeWait = PlaceEvery;
         }
@@ -119,8 +119,9 @@ public static class Hands
     }
 
     // Bedrock stays; a plant standing on what is broken goes with it, having nothing to stand on;
-    // and what each gives goes into the inventory.
-    private static bool Break(Streamer streamer, Target at)
+    // and what each gives goes into the inventory. It is heard, and flies apart in bits shaded as
+    // deep under the sky as it was.
+    private static bool Break(World world, Streamer streamer, Target at)
     {
         Block broken = streamer.BlockAt(at.X, at.Y, at.Z);
         if (broken == Block.Bedrock)
@@ -130,6 +131,8 @@ public static class Hands
 
         streamer.SetBlock(at.X, at.Y, at.Z, Block.Air);
         Inventory.Add(Blocks.DropOf(broken));
+        Sounds.Broken(world, broken, at.X, at.Y, at.Z);
+        Bits.Burst(world, broken, at.X, at.Y, at.Z, streamer.SkyLightAt(at.X, at.Y, at.Z));
         Sea.Opened(at.X, at.Y, at.Z);
         Block above = streamer.BlockAt(at.X, at.Y + 1, at.Z);
         if (Blocks.Of(above).Shape == BlockShape.Cross)
@@ -142,8 +145,8 @@ public static class Hands
     }
 
     // The block held, against the side looked at, into air, water or a plant, and never into the
-    // player; one fewer held for it.
-    private static bool Place(Streamer streamer, Target at)
+    // player; one fewer held for it, and heard.
+    private static bool Place(World world, Streamer streamer, Target at)
     {
         if (Holding == Block.Air)
         {
@@ -158,6 +161,7 @@ public static class Hands
             return false;
         }
 
+        Sounds.Placed(world, Holding, x, y, z);
         Inventory.TakeHeld();
         return true;
     }

@@ -88,6 +88,58 @@ foreach ((string name, Func<Rgba[]> draw) in tiles)
 
 Console.WriteLine($"{written} of {tiles.Length} textures drawn into {folder}");
 
+// Each texture's bits, as a broken block flies apart (scripts/Bits.cs): a lit material of Bevy's own
+// surface drawing the texture, as rough as the blocks are and its clear pixels cut away, so the bits
+// are lit as the blocks round them are. Written where there is none yet, addressable so a build packs
+// it, as nothing but the game's code names it.
+string bits = Path.Combine(game, "assets", "effects", "bits");
+Directory.CreateDirectory(bits);
+int materials = 0;
+foreach ((string name, _) in tiles)
+{
+    string material = Path.Combine(bits, name + ".mat");
+    if (name == "water" || File.Exists(material))
+    {
+        continue;
+    }
+
+    using var sidecar = System.Text.Json.JsonDocument.Parse(File.ReadAllText(Path.Combine(folder, name + ".png.abyss")));
+    string texture = sidecar.RootElement.GetProperty("guid").GetString()!;
+    File.WriteAllText(material, $$"""
+        {
+          "abyssMaterial": 2,
+          "ids": {
+            "base_color": "{{texture}}"
+          },
+          "shader": "standard",
+          "textures": {
+            "base_color": "blocks/{{name}}.png"
+          },
+          "values": {
+            "alpha_mode": "mask",
+            "alpha_cutoff": 0.5,
+            "perceptual_roughness": 1,
+            "reflectance": 0.15
+          }
+        }
+
+        """);
+    File.WriteAllText(material + ".abyss", $$"""
+        {
+          "version": 3,
+          "guid": "{{Guid.NewGuid():N}}",
+          "address": "effects/bits/{{name}}.mat",
+          "labels": [
+            "bits"
+          ]
+        }
+
+        """);
+    materials++;
+}
+
+Console.WriteLine($"{materials} bits' materials written into {bits}");
+
 
 
 // ---------------------------------------------------------------------------------------------

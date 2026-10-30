@@ -12,11 +12,17 @@ partial class MainMenu
         Version.SetText($"{World.Application.Product} {World.Application.Version}");
     }
 
-    partial void OnPlayClicked() => Chosen = TitleChoice.NewWorld;
+    partial void OnPlayClicked() => Choose(TitleChoice.NewWorld);
 
-    partial void OnLoadClicked() => Chosen = TitleChoice.LoadWorld;
+    partial void OnLoadClicked() => Choose(TitleChoice.LoadWorld);
 
-    partial void OnSettingsClicked() => Chosen = TitleChoice.Settings;
+    partial void OnSettingsClicked() => Choose(TitleChoice.Settings);
 
-    partial void OnExitClicked() => Chosen = TitleChoice.Exit;
+    partial void OnExitClicked() => Choose(TitleChoice.Exit);
+
+    private void Choose(TitleChoice choice)
+    {
+        Sounds.Clicked();
+        Chosen = choice;
+    }
 }

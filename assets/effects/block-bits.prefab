@@ -1,0 +1,49 @@
+{
+  "abyssScene": 9,
+  "assets": [],
+  "entities": [
+    {
+      "id": 168304127772016,
+      "name": "Block Bits",
+      "transform": {},
+      "components": {
+        "ParticleEmitter": {
+          "duration": 1.0,
+          "looping": false,
+          "play_on_awake": false,
+          "start_lifetime": { "RandomBetween": { "min": 0.6, "max": 1.2 } },
+          "start_speed": { "RandomBetween": { "min": 1.0, "max": 3.2 } },
+          "start_size": { "RandomBetween": { "min": 0.09, "max": 0.15 } },
+          "gravity": { "Constant": 2.4 },
+          "simulation_space": "World",
+          "max_particles": 300,
+          "rate_over_time": { "Constant": 0.0 },
+          "shape": { "Box": { "width": 0.8, "height": 0.8, "depth": 0.8 } },
+          "randomize_direction": 1.0,
+          "collision": {
+            "mode": "World",
+            "collide_with": "",
+            "dampen": { "Constant": 0.7 },
+            "bounce": { "Constant": 0.15 },
+            "lifetime_loss": { "Constant": 0.0 },
+            "min_kill_speed": 0.0,
+            "max_kill_speed": 10000.0,
+            "radius_scale": 1.0
+          },
+          "blending": "Opaque",
+          "texture_sheet": {
+            "tiles_x": 4,
+            "tiles_y": 4,
+            "animation": "WholeSheet",
+            "row": 0,
+            "time_mode": "Lifetime",
+            "fps": 0.0,
+            "frame_over_time": { "Constant": 0.0 },
+            "start_frame": { "RandomBetween": { "min": 0.0, "max": 15.99 } },
+            "cycles": 0.0
+          }
+        }
+      }
+    }
+  ]
+}
