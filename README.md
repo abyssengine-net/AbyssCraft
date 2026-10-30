@@ -21,11 +21,14 @@ the browser with it.
 - **An endless world from a seed**: plains, forests, deserts, snowy taiga and mountains, with seas,
   beaches, trees, flowers and tall grass. Caves wind through the rock, with caverns deep down and
   veins of coal, iron and gold.
+- **Water and ice**: the water's ripples drift as it moves, and ice shines in the sun and the
+  moonlight as the water does.
 - **Day and night**: a day lasts twenty minutes. The sun and the moon cross the sky, the stars come
   out at night, and clouds drift past overhead.
 - **Moving around**: walk, sprint, jump, crouch (which stops you walking off an edge), swim, and fly
   by pressing Jump twice quickly.
-- **Building**: break blocks and place them, with a 36-slot inventory and a 9-slot hotbar.
+- **Building**: dig blocks out, each taking as long as it is hard, cracking as it goes, and place
+  them, with a 36-slot inventory and a 9-slot hotbar.
 - **Sounds and particles**: every block breaks and is stepped on with a sound of what it is made of,
   and flies apart into bits that are lit like the world around them.
 - **Worlds and settings**: worlds are saved and loaded by name. View distance, field of view, mouse
@@ -43,7 +46,7 @@ the browser with it.
 | Fly | Jump twice quickly | A twice quickly |
 | Crouch, fly down | Left Shift | Right stick press |
 | Sprint | Left Ctrl | Left stick press |
-| Break a block | Left mouse button | Right trigger |
+| Break a block (hold) | Left mouse button | Right trigger |
 | Place a block | Right mouse button | Left trigger |
 | Pick a hotbar slot | 1 to 9, or the mouse wheel | Left and right bumpers |
 | Inventory | E | Y |

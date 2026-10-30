@@ -13,11 +13,16 @@ namespace AbyssCraft;
 public readonly record struct Target(int X, int Y, int Z, int Nx, int Ny, int Nz);
 
 /// <summary>
-/// What the player's hands do: find the block looked at within reach, outline it, break it with
-/// Attack and place the block held against it with Use, again and again while the button is held,
-/// as the genre does. What is broken goes into the inventory and what is placed comes out of the
-/// hotbar slot held, which 1 to 9 and the wheel pick.
+/// What the player's hands do: find the block looked at within reach, outline it, dig at it with
+/// Attack until it breaks and place the block held against it with Use, again and again while the
+/// button is held, as the genre does. What is broken goes into the inventory and what is placed
+/// comes out of the hotbar slot held, which 1 to 9 and the wheel pick.
 /// </summary>
+/// <remarks>
+/// A block breaks once Attack has been held on it for as long as it takes
+/// (<see cref="Blocks.BreakSecondsOf"/>), knocked at as it is and cracking through ten stages drawn
+/// over it; looking away, letting go or the block changing starts it over.
+/// </remarks>
 public static class Hands
 {
     /// <summary>How far the hands reach, in meters from the eyes.</summary>
@@ -26,8 +31,18 @@ public static class Hands
     /// <summary>Seconds between blocks placed while Use is held: the genre's four ticks.</summary>
     public const float PlaceEvery = 0.2f;
 
-    /// <summary>Seconds between blocks broken while Attack is held.</summary>
+    /// <summary>Seconds after a block breaks before the next is dug at while Attack is held: the genre's five ticks.</summary>
     public const float BreakEvery = 0.25f;
+
+    /// <summary>Seconds between the knocks heard as a block is dug at: the genre's four ticks.</summary>
+    public const float HitEvery = 0.2f;
+
+    /// <summary>A block's cracks a stage at a time, from the first to the last before it breaks: drawn into the atlas.</summary>
+    public static IReadOnlyList<ImageAddress> Cracks { get; } =
+    [
+        Addresses.Blocks.Crack0, Addresses.Blocks.Crack1, Addresses.Blocks.Crack2, Addresses.Blocks.Crack3, Addresses.Blocks.Crack4,
+        Addresses.Blocks.Crack5, Addresses.Blocks.Crack6, Addresses.Blocks.Crack7, Addresses.Blocks.Crack8, Addresses.Blocks.Crack9,
+    ];
 
     private static ulong s_outline;
     private static bool s_shown;
@@ -36,31 +51,50 @@ public static class Hands
     private static float s_breakWait;
     private static float s_placeWait;
 
+    private static ulong s_crack;
+    private static MeshId[] s_stages = [];
+    private static MaterialId s_crackMaterial;
+    private static int s_stageShown;
+    private static (int X, int Y, int Z, Block Block)? s_dug;
+    private static float s_dugFor;
+    private static float s_hitWait;
+
     /// <summary>The block held, or air where the slot held is empty.</summary>
     public static Block Holding => Inventory.Held.IsEmpty ? Block.Air : Inventory.Held.Block;
 
     /// <summary>The block looked at, or none.</summary>
     public static Target? Looked { get; private set; }
 
-    /// <summary>Makes the outline the looked-at block is shown by: its twelve edges, dark, hidden until there is one.</summary>
-    public static void Start(World world)
+    /// <summary>
+    /// Makes the outline the looked-at block is shown by, its twelve edges, dark, and what its cracks
+    /// are drawn on as it is dug at, a box a hair outside it, each stage's from the atlas: both hidden
+    /// until there is one.
+    /// </summary>
+    public static void Start(World world, BlockAtlas atlas)
     {
         // As a game on its own starts, whatever the editor's last play left here.
         (s_shown, s_breaking, s_placing, s_breakWait, s_placeWait, Looked) = (false, false, false, 0f, 0f, null);
+        (s_dug, s_dugFor, s_hitWait, s_stageShown) = (null, 0f, 0f, -1);
         MeshId edges = world.CreateMesh(Outline().Data);
         MaterialSpec dark = MaterialSpec.Colored(0.03f, 0.03f, 0.04f);
         dark.Unlit = 1;
+        s_stages = [.. Cracks.Select(stage => world.CreateMesh(Cracked(atlas.Rect(stage)).Data))];
+        s_crackMaterial = atlas.Crack;
+
         CommandBuffer commands = world.CreateCommandBuffer();
-        SpawnBatch batch = commands.Spawn(world.CreateArchetype(world.Transform().Id, world.GlobalTransform().Id), 1);
+        SpawnBatch batch = commands.Spawn(world.CreateArchetype(world.Transform().Id, world.GlobalTransform().Id), 2);
         batch.GetSpan<Transform>(0)[0] = Transform.Identity;
-        s_outline = batch.Entities[0];
+        batch.GetSpan<Transform>(0)[1] = Transform.Identity;
+        (s_outline, s_crack) = (batch.Entities[0], batch.Entities[1]);
         commands.SetMesh(s_outline, edges, world.CreateMaterial(dark));
+        commands.SetMesh(s_crack, s_stages[0], s_crackMaterial);
         world.Apply(commands);
         world.SetVisibility(s_outline, EntityVisibility.Hidden);
+        world.SetVisibility(s_crack, EntityVisibility.Hidden);
         world.Release(edges);
     }
 
-    /// <summary>Hides the outline, as the world is left.</summary>
+    /// <summary>Hides the outline and the cracks, as the world is left.</summary>
     public static void Hide(World world)
     {
         if (s_shown)
@@ -69,6 +103,8 @@ public static class Hands
             s_shown = false;
         }
 
+        (s_dug, s_dugFor) = (null, 0f);
+        Crack(world);
         Looked = null;
     }
 
@@ -76,8 +112,9 @@ public static class Hands
     public static void Step(World world, Streamer streamer)
     {
         PlayerInput input = world.Input;
+        float elapsed = world.Time.UnscaledDeltaTime;
         Choose(input);
-        Hold(input, world.Time.UnscaledDeltaTime);
+        Hold(input, elapsed);
 
         Looked = Players.Looking ? Cast(streamer, Players.Eye, Players.Facing, Reach) : null;
         if (Looked is Target looked)
@@ -93,19 +130,87 @@ public static class Hands
 
         if (Looked is not Target target)
         {
+            s_dug = null;
+            Crack(world);
             return;
         }
 
         // A block broken or placed waits its time before the next; one that could not be, as a block
         // placed under the player while it is still in the way, waits for nothing.
-        if (s_breaking && s_breakWait <= 0f && Break(world, streamer, target))
+        if (s_breaking)
         {
-            s_breakWait = BreakEvery;
+            if (s_breakWait <= 0f)
+            {
+                Dig(world, streamer, target, elapsed);
+            }
         }
         else if (s_placing && s_placeWait <= 0f && Place(world, streamer, target))
         {
             s_placeWait = PlaceEvery;
         }
+
+        Crack(world);
+    }
+
+    // Attack held on a block a frame longer: knocked at every so often, and broken once it has been
+    // dug at for as long as it takes. Another block, or this one changed, starts over.
+    private static void Dig(World world, Streamer streamer, Target at, float elapsed)
+    {
+        Block block = streamer.BlockAt(at.X, at.Y, at.Z);
+        if (s_dug != (at.X, at.Y, at.Z, block))
+        {
+            (s_dug, s_dugFor, s_hitWait) = ((at.X, at.Y, at.Z, block), 0f, 0f);
+        }
+
+        s_dugFor += elapsed;
+        if (s_dugFor >= Blocks.BreakSecondsOf(block))
+        {
+            (s_dug, s_dugFor) = (null, 0f);
+            if (Break(world, streamer, at))
+            {
+                s_breakWait = BreakEvery;
+            }
+
+            return;
+        }
+
+        s_hitWait -= elapsed;
+        if (s_hitWait <= 0f)
+        {
+            Sounds.Hit(world, block, at.X, at.Y, at.Z);
+            s_hitWait = HitEvery;
+        }
+    }
+
+    // The cracks of the block dug at, at the stage its digging has reached; hidden where none is.
+    private static void Crack(World world)
+    {
+        int stage = s_dug is { } dug && Blocks.BreakSecondsOf(dug.Block) is var seconds && float.IsFinite(seconds) && seconds > 0f
+            ? Math.Min((int)(s_dugFor / seconds * Cracks.Count), Cracks.Count - 1)
+            : -1;
+        if (stage >= 0 && s_dug is { } at)
+        {
+            world.WriteTransform(s_crack, Transform.Identity with { TranslationX = at.X, TranslationY = at.Y, TranslationZ = at.Z });
+        }
+
+        if (stage == s_stageShown)
+        {
+            return;
+        }
+
+        if (stage >= 0)
+        {
+            CommandBuffer commands = world.CreateCommandBuffer();
+            commands.SetMesh(s_crack, s_stages[stage], s_crackMaterial);
+            world.Apply(commands);
+        }
+
+        if ((stage >= 0) != (s_stageShown >= 0))
+        {
+            world.SetVisibility(s_crack, stage >= 0 ? EntityVisibility.Visible : EntityVisibility.Hidden);
+        }
+
+        s_stageShown = stage;
     }
 
     // A button held from a press made while looking repeats; one let go of acts at once when pressed
@@ -116,6 +221,10 @@ public static class Hands
         s_placing = (s_placing || (Players.Looking && input.Pressed(Actions.Player.Use))) && input.Held(Actions.Player.Use) && Players.Looking;
         s_breakWait = s_breaking ? s_breakWait - elapsed : 0f;
         s_placeWait = s_placing ? s_placeWait - elapsed : 0f;
+        if (!s_breaking)
+        {
+            (s_dug, s_dugFor) = (null, 0f);
+        }
     }
 
     // Bedrock stays; a plant standing on what is broken goes with it, having nothing to stand on;
@@ -270,10 +379,22 @@ public static class Hands
         return builder;
     }
 
-    private static void Box(MeshBuilder builder, Vector3 min, Vector3 max)
+    // A block's six faces a hair outside it, inside the outline's bars, each showing the atlas's tile
+    // at `tile`: what a stage of its cracks is drawn on.
+    private static MeshBuilder Cracked(TileRect tile)
+    {
+        const float Out = 0.002f;
+        var builder = new MeshBuilder();
+        Box(builder, new Vector3(-Out), new Vector3(1f + Out), tile);
+        return builder;
+    }
+
+    // A box's six faces, each showing the whole of `tile` — the whole texture where none is said.
+    private static void Box(MeshBuilder builder, Vector3 min, Vector3 max, TileRect tile = default)
     {
         Span<float> corners = stackalloc float[12];
-        ReadOnlySpan<float> uvs = [0f, 0f, 1f, 0f, 1f, 1f, 0f, 1f];
+        TileRect uv = tile == default ? new TileRect(0f, 1f, 1f, 0f) : tile;
+        ReadOnlySpan<float> uvs = [uv.U0, uv.V1, uv.U1, uv.V1, uv.U1, uv.V0, uv.U0, uv.V0];
         ReadOnlySpan<float> shades = [1f, 1f, 1f, 1f];
         for (int axis = 0; axis < 3; axis++)
         {

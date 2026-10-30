@@ -239,7 +239,7 @@ public sealed class ShapeBuilder
 
 /// <summary>A section's meshes, one a layer, or none where the layer has nothing in the section.</summary>
 /// <param name="Section">Which section, from 0 at the bottom.</param>
-/// <param name="Layers">Its solid, cut-out and water meshes, by <see cref="BlockLayer"/>.</param>
+/// <param name="Layers">Its solid, cut-out, water and glossy meshes, by <see cref="BlockLayer"/>.</param>
 /// <param name="Openings">Which of its faces lead to which through it: see <see cref="AbyssCraft.Openings"/>.</param>
 public sealed record SectionMeshes(int Section, MeshBuilder?[] Layers, ulong Openings);
 
@@ -289,7 +289,7 @@ public static class Mesher
     /// <summary>One section's meshes, its blocks' corners relative to the section's own corner.</summary>
     public static SectionMeshes MeshSection(Neighborhood around, BlockAtlas atlas, int section)
     {
-        var layers = new MeshBuilder?[3];
+        var layers = new MeshBuilder?[Blocks.Layers];
         if (around.Middle.Filled[section] == 0)
         {
             return new SectionMeshes(section, layers, Openings.All);

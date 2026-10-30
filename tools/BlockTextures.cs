@@ -9,6 +9,8 @@ using System.IO.Compression;
 using static Palettes;
 
 const int Size = 16;
+const int CrackStages = 10;
+const int WaterFrames = 16;
 
 // The game's folder: the nearest above here holding settings/project.json.
 string game = Directory.GetCurrentDirectory();
@@ -53,8 +55,12 @@ var tiles = new (string Name, Func<Rgba[]> Draw)[]
     ("bricks", Bricks),
 };
 
+// The ten stages a block cracks through as it is dug at (scripts/Hands.cs), drawn over it darkening
+// what they cover: into the atlas with the blocks, but no block's and with no bits.
+var cracks = Enumerable.Range(0, CrackStages).Select(stage => ($"crack_{stage}", (Func<Rgba[]>)(() => Crack(stage)))).ToArray();
+
 int written = 0;
-foreach ((string name, Func<Rgba[]> draw) in tiles)
+foreach ((string name, Func<Rgba[]> draw) in tiles.Concat(cracks))
 {
     string png = Path.Combine(folder, name + ".png");
     if (!force && File.Exists(png))
@@ -86,7 +92,49 @@ foreach ((string name, Func<Rgba[]> draw) in tiles)
     }
 }
 
-Console.WriteLine($"{written} of {tiles.Length} textures drawn into {folder}");
+Console.WriteLine($"{written} of {tiles.Length + cracks.Length} textures drawn into {folder}");
+
+// The textures every block of a kind shows moving, all in step (scripts/Animations.cs): each a strip
+// of its frames, one under the next, which the game copies into the atlas over the still texture one
+// at a time. Water's ripples drift one way and its speckles the other, wrapping round the tile so the
+// blocks beside one another still join; written where there is none yet, or with --force.
+var strips = new (string Name, int Frames, Func<int, Rgba[]> Draw)[]
+{
+    ("water_flow", WaterFrames, WaterFrame),
+};
+
+foreach ((string name, int frames, Func<int, Rgba[]> draw) in strips)
+{
+    string png = Path.Combine(folder, name + ".png");
+    if (!force && File.Exists(png))
+    {
+        continue;
+    }
+
+    File.WriteAllBytes(png, Png.Encode([.. Enumerable.Range(0, frames).SelectMany(draw)], Size, Size * frames));
+    string sidecar = png + ".abyss";
+    if (!File.Exists(sidecar))
+    {
+        File.WriteAllText(sidecar, $$"""
+            {
+              "version": 3,
+              "guid": "{{Guid.NewGuid():N}}",
+              "import": {
+                "filter": "point",
+                "wrap": "clamp",
+                "mipmaps": "off",
+                "compression": "uncompressed"
+              },
+              "address": "blocks/{{name}}.png",
+              "labels": [
+                "animations"
+              ]
+            }
+            """);
+    }
+
+    Console.WriteLine($"{name}: {frames} frames drawn into {png}");
+}
 
 // Each texture's bits, as a broken block flies apart (scripts/Bits.cs): a lit material of Bevy's own
 // surface drawing the texture, as rough as the blocks are and its clear pixels cut away, so the bits
@@ -476,6 +524,43 @@ static Rgba[] Water()
     return p;
 }
 
+// A frame of the water moving: the still texture's speckles drifting a pixel down and to the right a
+// frame and its ripples a pixel to the left, both wrapping round the tile, so the sixteenth frame
+// leads back into the first; and a glint here and there, a frame long.
+static Rgba[] WaterFrame(int frame)
+{
+    Rgba[] p = Fill(WaterRamp[1]);
+    for (int y = 0; y < Size; y++)
+    {
+        for (int x = 0; x < Size; x++)
+        {
+            // The speckles: two-pixel cells, as the still texture's, where they are now.
+            int fromX = (x - frame + Size) % Size, fromY = (y - frame + Size) % Size;
+            if (Hash(fromX / 2 * 2, fromY / 2 * 2, 31) % 1000 < 300)
+            {
+                Set(p, x, y, WaterRamp[2]);
+            }
+        }
+    }
+
+    // The ripples: short light strokes across, each where its place has drifted to.
+    for (int i = 0; i < 6; i++)
+    {
+        int x = (int)(Hash(i, 0, 32) % Size), y = (int)(Hash(i, 1, 32) % Size);
+        for (int dx = 0; dx < 3 + (i % 2); dx++)
+        {
+            Set(p, (x + dx - frame + (Size * 2)) % Size, y, WaterRamp[3]);
+        }
+    }
+
+    for (int i = 0; i < 2; i++)
+    {
+        Set(p, (int)(Hash(i, frame, 33) % Size), (int)(Hash(i, frame, 34) % Size), WaterRamp[3]);
+    }
+
+    return p;
+}
+
 static Rgba[] Ore(Rgba[] mineral, int seed)
 {
     Rgba[] p = Stone();
@@ -645,6 +730,70 @@ static Rgba[] Bricks()
 // ---------------------------------------------------------------------------------------------
 // Drawing
 // ---------------------------------------------------------------------------------------------
+
+// A stage of the cracks: each pixel of them grown by the stage's tenth of their reach, the oldest
+// darkest and the newest fainter, on nothing.
+static Rgba[] Crack(int stage)
+{
+    Rgba deep = new(18, 16, 14, 225), fresh = new(18, 16, 14, 140);
+    Rgba[] p = Fill(Rgba.Clear);
+    List<(int X, int Y, int Time)> grown = CrackPaths();
+    float reach = (stage + 1) * (grown.Max(pixel => pixel.Time) + 1) / (float)CrackStages;
+    foreach ((int x, int y, int time) in grown.Where(pixel => pixel.Time < reach))
+    {
+        Set(p, x, y, time < reach - 2 ? deep : fresh);
+    }
+
+    return p;
+}
+
+// Where the cracks run and when each pixel of them opens: five from the middle, winding out to the
+// edges, a short one off some of them, each pixel as many steps from the middle as it took to reach.
+static List<(int X, int Y, int Time)> CrackPaths()
+{
+    var grown = new Dictionary<(int X, int Y), int> { [(7, 7)] = 0, [(8, 8)] = 0 };
+
+    void Grow(int x, int y, double way, int length, int time, int seed, bool branch)
+    {
+        // Each crack keeps to its own way, bending slowly to one side and wobbling either side of it,
+        // so no two run together.
+        double bend = ((Hash(0, 6, seed) % 1000 / 1000.0) - 0.5) * 0.12;
+        double angle = way;
+        for (int step = 0; step < length; step++)
+        {
+            // A pixel on each step, to whichever of the eight beside it the crack's way is nearest: a
+            // line one pixel thin.
+            angle = way + (bend * step) + (((Hash(step, 1, seed) % 1000 / 1000.0) - 0.5) * 0.9);
+            int toward = ((int)Math.Round(angle / (Math.PI / 4)) % 8 + 8) % 8;
+            x += toward is 0 or 1 or 7 ? 1 : toward is 3 or 4 or 5 ? -1 : 0;
+            y += toward is 1 or 2 or 3 ? 1 : toward is 5 or 6 or 7 ? -1 : 0;
+            (int X, int Y) at = (x, y);
+            if (at.X is < 0 or >= Size || at.Y is < 0 or >= Size)
+            {
+                return;
+            }
+
+            if (!grown.TryGetValue(at, out int was) || was > time + step)
+            {
+                grown[at] = time + step;
+            }
+
+            if (!branch && step is 2 or 5 && length - step > 3)
+            {
+                double side = Hash(step, 2, seed) % 2 == 0 ? 1 : -1;
+                Grow(x, y, angle + (side * 0.9), 3 + (int)(Hash(step, 3, seed) % 3), time + step + 1, (seed * 31) + step, branch: true);
+            }
+        }
+    }
+
+    for (int crack = 0; crack < 5; crack++)
+    {
+        double angle = (crack * Math.Tau / 5) + (((Hash(crack, 4, 41) % 1000 / 1000.0) - 0.5) * 0.6);
+        Grow(crack % 2 == 0 ? 7 : 8, crack % 2 == 0 ? 7 : 8, angle, 9 + (int)(Hash(crack, 5, 41) % 3), 1, 100 + crack, branch: false);
+    }
+
+    return [.. grown.Select(pixel => (pixel.Key.X, pixel.Key.Y, pixel.Value))];
+}
 
 static Rgba[] Fill(Rgba color)
 {

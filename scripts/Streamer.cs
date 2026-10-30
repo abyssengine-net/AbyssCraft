@@ -144,7 +144,7 @@ public sealed class Streamer
             for (int at = 0; at < column.Pieces.Length; at++)
             {
                 ref Piece piece = ref column.Pieces[at];
-                int section = at / 3;
+                int section = at / Blocks.Layers;
                 bool sees = _sight.Sees(column.X, column.Z, section)
                     || (column.Data is Column data && section >= data.Roof.Low && section <= data.Roof.High);
                 if (piece.Entity != 0 && piece.Hidden == sees)
@@ -549,7 +549,7 @@ public sealed class Streamer
 
     private void Draw(Loaded column, int section, int layer, MeshBuilder? mesh, CommandBuffer commands)
     {
-        ref Piece drawn = ref column.Pieces[(section * 3) + layer];
+        ref Piece drawn = ref column.Pieces[(section * Blocks.Layers) + layer];
         if (mesh is null)
         {
             if (drawn.Entity != 0)
@@ -704,8 +704,8 @@ public sealed class Streamer
         /// <summary>How many times each section has been changed and meshed again here.</summary>
         public int[] Changes { get; } = new int[Column.Sections];
 
-        /// <summary>Each section's layer's entity and mesh, section by section, three layers each.</summary>
-        public Piece[] Pieces { get; } = new Piece[Column.Sections * 3];
+        /// <summary>Each section's layer's entity and mesh, section by section, a layer each of <see cref="Blocks.Layers"/>.</summary>
+        public Piece[] Pieces { get; } = new Piece[Column.Sections * Blocks.Layers];
 
         /// <summary>Which of each section's faces lead to which through it, all of them until it is meshed.</summary>
         public ulong[] Openings { get; } = Enumerable.Repeat(AbyssCraft.Openings.All, Column.Sections).ToArray();

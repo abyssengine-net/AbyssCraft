@@ -70,6 +70,10 @@ public static class Sounds
         Play(world, clips, Middle(x, y, z), volume: 1f, pitch: s_random.Range(0.75f, 0.9f));
     }
 
+    /// <summary>A block at (x, y, z) knocked at as it is dug: its step, quieter and lower.</summary>
+    public static void Hit(World world, Block block, int x, int y, int z) =>
+        Play(world, StepsOf(block), Middle(x, y, z), volume: 0.22f, pitch: s_random.Range(0.7f, 0.8f), heard: 12f);
+
     /// <summary>A block put down at (x, y, z).</summary>
     public static void Placed(World world, Block block, int x, int y, int z) =>
         Play(world, DigsOf(block), Middle(x, y, z), volume: 0.9f, pitch: s_random.Range(0.8f, 0.95f));

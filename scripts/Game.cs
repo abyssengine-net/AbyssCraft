@@ -70,9 +70,10 @@ public sealed class Game : IPlugin
             world.SetClearColor(SkyColor.X, SkyColor.Y, SkyColor.Z);
             Physics3D physics = world.Services.Get<Physics3D>();
             BlockAtlas atlas = await BlockAtlas.Build(world, flow);
+            await Animations.Load(world, flow);
             Icons icons = Icons.Build(world, atlas);
             Icons = icons;
-            Hands.Start(world);
+            Hands.Start(world, atlas);
             Sky.Start(world);
             Clouds.Start(world);
             Sounds.Load(world);
@@ -98,7 +99,7 @@ public sealed class Game : IPlugin
                 s_session = session;
                 s_menu = false;
                 world.Ui.Find<Hud>()?.Showing(true);
-                await Play(world, flow, session, icons);
+                await Play(world, flow, session, icons, atlas);
                 session.End();
                 s_session = null;
                 s_air = null;
@@ -209,7 +210,7 @@ public sealed class Game : IPlugin
 
     // A world played, a frame at a time, until the pause menu leaves it: Escape holds the game still
     // under the menu, and the world is saved every two minutes.
-    private static async Task Play(World world, GameCode flow, Session session, Icons icons)
+    private static async Task Play(World world, GameCode flow, Session session, Icons icons, BlockAtlas atlas)
     {
         float seen = 0f;
         float sinceSaved = 0f;
@@ -242,6 +243,7 @@ public sealed class Game : IPlugin
 
             world.Ui.Find<Hud>()?.Step(icons);
             Sea.Step(streamer, world.Time.DeltaTime);
+            Animations.Step(world, atlas, world.Time.DeltaTime);
 
             sinceSaved += world.Time.UnscaledDeltaTime;
             if (sinceSaved >= SaveEvery)

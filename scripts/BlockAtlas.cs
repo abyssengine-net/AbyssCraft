@@ -4,14 +4,22 @@ using Abyss.Core;
 namespace AbyssCraft;
 
 /// <summary>
-/// Every block texture in one image, composed as the game starts, so all terrain is drawn with three
-/// materials: one image, and a draw call a section rather than one a texture.
+/// Every block texture in one image, composed as the game starts, so all terrain is drawn with four
+/// materials: one image, and a draw call a section's layer rather than one a texture. Water is the
+/// one drawn from an image of its own, which moves (<see cref="Animations"/>).
 /// </summary>
 /// <remarks>
+/// <para>
 /// Each 16 by 16 tile sits in a cell of its own with a border of its edge pixels repeated around it,
 /// so a mipmap, which averages neighbors, takes the tile's own colors at its edge and never the next
 /// tile's. Mipmaps stop at a tile 2 texels wide, where the border is still one. Drawn point-filtered,
 /// for the pixels to stay pixels.
+/// </para>
+/// <para>
+/// <b>A texture that moves has an image of its own</b>, 16 by 16, its layer's material drawing it: a
+/// frame given to the atlas would be the whole atlas made again and sent to the GPU, about ten
+/// milliseconds each time, where a tile alone is next to nothing.
+/// </para>
 /// </remarks>
 public sealed class BlockAtlas
 {
@@ -25,19 +33,26 @@ public sealed class BlockAtlas
     private const int Columns = 8;
     private const int MipLevels = 4;
 
+    // The whole of an image of its own, as a block's faces show a tile.
+    private static readonly TileRect Whole = new(0f, 0f, 1f, 1f);
+
     private readonly Dictionary<string, TileRect> _rects;
     private readonly Dictionary<string, byte[]> _pixels;
+    private readonly Dictionary<string, ImageId> _apart;
 
-    private BlockAtlas(ImageId image, int width, int height, Dictionary<string, TileRect> rects, Dictionary<string, byte[]> pixels, MaterialId solid, MaterialId cutout, MaterialId water)
+    private BlockAtlas(ImageId image, int width, int height, Dictionary<string, TileRect> rects, Dictionary<string, byte[]> pixels, Dictionary<string, ImageId> apart, MaterialId solid, MaterialId cutout, MaterialId water, MaterialId glossy, MaterialId crack)
     {
         Image = image;
         Width = width;
         Height = height;
         _rects = rects;
         _pixels = pixels;
+        _apart = apart;
         Solid = solid;
         Cutout = cutout;
         Water = water;
+        Glossy = glossy;
+        Crack = crack;
     }
 
     /// <summary>The atlas itself.</summary>
@@ -55,31 +70,51 @@ public sealed class BlockAtlas
     /// <summary>What leaves, plants and glass are drawn with: cut out where their texture is clear, both sides.</summary>
     public MaterialId Cutout { get; }
 
-    /// <summary>What water is drawn with: see-through, both sides.</summary>
+    /// <summary>What water is drawn with: see-through, both sides, from the water's image of its own.</summary>
     public MaterialId Water { get; }
+
+    /// <summary>What ice is drawn with: opaque, and smooth enough to catch the sun and the moon as the water does.</summary>
+    public MaterialId Glossy { get; }
+
+    /// <summary>
+    /// What a block's cracks are drawn with as it is dug (<see cref="Hands.Cracks"/>): over it, their
+    /// dark showing through as much as they are opaque, the same in any light.
+    /// </summary>
+    public MaterialId Crack { get; }
 
     /// <summary>The material a layer of terrain is drawn with.</summary>
     public MaterialId MaterialOf(BlockLayer layer) => layer switch
     {
         BlockLayer.Cutout => Cutout,
         BlockLayer.Water => Water,
+        BlockLayer.Glossy => Glossy,
         _ => Solid,
     };
 
-    /// <summary>Where a block's texture is in the atlas.</summary>
-    public TileRect Rect(ImageAddress? texture) => texture is null ? default : _rects[texture.Address];
+    /// <summary>Where a block's texture is: its tile in the atlas, or the whole of its image of its own.</summary>
+    public TileRect Rect(ImageAddress? texture) =>
+        texture is null ? default : _apart.ContainsKey(texture.Address) ? Whole : _rects[texture.Address];
 
     /// <summary>A texture's pixels as it was read, 16 by 16, four bytes a pixel: what the icons are drawn from.</summary>
     public ReadOnlySpan<byte> PixelsOf(ImageAddress texture) => _pixels[texture.Address];
 
     /// <summary>
-    /// Reads every texture a block names (<see cref="Blocks.Textures"/>), composes the atlas, and
-    /// makes its materials: as the game starts, awaited by the flow that starts the world.
+    /// Shows <paramref name="frame"/>, 16 by 16 pixels, as a texture drawn from an image of its own: a
+    /// frame of its animation (<see cref="Animations"/>), its mipmaps made of it.
+    /// </summary>
+    public void Show(World world, ImageAddress texture, ReadOnlySpan<byte> frame) =>
+        world.UpdateImage(_apart[texture.Address], Tile, Tile, frame);
+
+    /// <summary>
+    /// Reads every texture a block names (<see cref="Blocks.Textures"/>) and the cracks' stages,
+    /// composes the atlas of all but those that move (<see cref="Animations.Textures"/>), which have
+    /// images of their own, and makes its materials: as the game starts, awaited by the flow that
+    /// starts the world.
     /// </summary>
     /// <exception cref="InvalidOperationException">A texture failed to load or is not 16 by 16.</exception>
     public static async Task<BlockAtlas> Build(World world, GameCode code)
     {
-        var loads = Blocks.Textures.Select(texture => (texture.Address, Image: world.LoadImage(texture))).ToList();
+        var loads = Blocks.Textures.Concat(Hands.Cracks).Select(texture => (texture.Address, Image: world.LoadImage(texture))).ToList();
         var tiles = new List<(string Address, byte[] Rgba)>();
         foreach ((string address, ImageId loading) in loads)
         {
@@ -98,17 +133,27 @@ public sealed class BlockAtlas
             world.Release(loading);
         }
 
-        int rows = (tiles.Count + Columns - 1) / Columns;
+        var moving = new HashSet<string>(Animations.Textures.Select(texture => texture.Address), StringComparer.Ordinal);
+        var apart = new Dictionary<string, ImageId>(StringComparer.Ordinal);
+        foreach ((string address, byte[] rgba) in tiles.Where(tile => moving.Contains(tile.Address)))
+        {
+            ImageId own = world.CreateImage(Tile, Tile, rgba);
+            world.SetImageSampling(own, new ImageSampling { Filter = ImportFilter.Point, Wrap = ImportWrap.Clamp, MipLevels = MipLevels });
+            apart[address] = own;
+        }
+
+        List<(string Address, byte[] Rgba)> atlased = [.. tiles.Where(tile => !moving.Contains(tile.Address))];
+        int rows = (atlased.Count + Columns - 1) / Columns;
         int width = Columns * Cell;
         int height = (int)BitOperations.RoundUpToPowerOf2((uint)(rows * Cell));
         byte[] atlas = new byte[width * height * 4];
         var rects = new Dictionary<string, TileRect>(StringComparer.Ordinal);
-        for (int i = 0; i < tiles.Count; i++)
+        for (int i = 0; i < atlased.Count; i++)
         {
             int left = (i % Columns * Cell) + Border;
             int top = (i / Columns * Cell) + Border;
-            Place(atlas, width, tiles[i].Rgba, left, top);
-            rects[tiles[i].Address] = new TileRect((float)left / width, (float)top / height, (float)(left + Tile) / width, (float)(top + Tile) / height);
+            Place(atlas, width, atlased[i].Rgba, left, top);
+            rects[atlased[i].Address] = new TileRect((float)left / width, (float)top / height, (float)(left + Tile) / width, (float)(top + Tile) / height);
         }
 
         ImageId image = world.CreateImage(width, height, atlas);
@@ -123,15 +168,23 @@ public sealed class BlockAtlas
         cutout.AlphaCutoff = 0.5f;
         cutout.DoubleSided = 1;
 
-        MaterialSpec water = solid;
+        MaterialSpec water = solid.WithTexture(apart.TryGetValue(Addresses.Blocks.Water.Address, out ImageId flowing) ? flowing.Value : image.Value);
         water.Alpha = 0.78f;
         water.AlphaMode = (uint)AlphaKind.Blend;
         water.DoubleSided = 1;
         water.PerceptualRoughness = 0.25f;
         water.Reflectance = 0.4f;
 
-        Log.Info($"block atlas: {tiles.Count} textures in {width} by {height}");
-        return new BlockAtlas(image, width, height, rects, tiles.ToDictionary(tile => tile.Address, tile => tile.Rgba, StringComparer.Ordinal), world.CreateMaterial(solid), world.CreateMaterial(cutout), world.CreateMaterial(water));
+        MaterialSpec glossy = solid;
+        glossy.PerceptualRoughness = 0.25f;
+        glossy.Reflectance = 0.4f;
+
+        MaterialSpec crack = MaterialSpec.Default.WithTexture(image.Value);
+        crack.Unlit = 1;
+        crack.AlphaMode = (uint)AlphaKind.Blend;
+
+        Log.Info($"block atlas: {atlased.Count} textures in {width} by {height}, {apart.Count} apart");
+        return new BlockAtlas(image, width, height, rects, tiles.ToDictionary(tile => tile.Address, tile => tile.Rgba, StringComparer.Ordinal), apart, world.CreateMaterial(solid), world.CreateMaterial(cutout), world.CreateMaterial(water), world.CreateMaterial(glossy), world.CreateMaterial(crack));
     }
 
     /// <summary>A tile into the atlas at (left, top), its edge texels repeated out across its border.</summary>
@@ -147,7 +200,6 @@ public sealed class BlockAtlas
             }
         }
     }
-
 }
 
 /// <summary>Where a tile is in the atlas, as texture coordinates: left, top, right, bottom.</summary>

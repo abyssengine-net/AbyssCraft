@@ -40,7 +40,7 @@ public enum BlockShape : byte
     Cross,
 }
 
-/// <summary>Which of the three terrain materials draws a block.</summary>
+/// <summary>Which of the four terrain materials draws a block.</summary>
 public enum BlockLayer : byte
 {
     /// <summary>Opaque.</summary>
@@ -51,6 +51,9 @@ public enum BlockLayer : byte
 
     /// <summary>See-through, sorted: water.</summary>
     Water,
+
+    /// <summary>Opaque and smooth, catching the sun and the moon as the water does: ice.</summary>
+    Glossy,
 }
 
 /// <summary>What a kind of block is: its textures, its shape and how it meets its neighbors.</summary>
@@ -85,6 +88,9 @@ public static class Blocks
 {
     private static readonly BlockKind[] Table = Build();
 
+    /// <summary>How many layers there are: a section has a mesh for each it has blocks of.</summary>
+    public const int Layers = 4;
+
     /// <summary>Every kind, by its <see cref="Block"/> number.</summary>
     public static IReadOnlyList<BlockKind> All => Table;
 
@@ -101,6 +107,32 @@ public static class Blocks
         Block.Stone => Block.Cobblestone,
         Block.Air or Block.Water or Block.Bedrock or Block.Leaves or Block.TallGrass or Block.Glass or Block.Ice => Block.Air,
         _ => block,
+    };
+
+    /// <summary>
+    /// How long a block takes to break, in seconds of Attack held on it: a plant at once, what is
+    /// soft in half a second or so, wood and stone in one or two, ore longest; and what nothing
+    /// breaks, air, water and bedrock, never.
+    /// </summary>
+    public static float BreakSecondsOf(Block block) => block switch
+    {
+        Block.TallGrass or Block.FlowerRed or Block.FlowerYellow => 0f,
+        Block.Leaves => 0.3f,
+        Block.Snow => 0.35f,
+        Block.Cactus => 0.4f,
+        Block.Glass => 0.45f,
+        Block.Dirt or Block.Sand or Block.Ice => 0.5f,
+        Block.Grass or Block.SnowGrass or Block.Gravel => 0.6f,
+        Block.Sandstone => 1f,
+        Block.Planks => 1.2f,
+        Block.Log => 1.4f,
+        Block.Stone => 1.5f,
+        Block.Cobblestone => 1.7f,
+        Block.Bricks => 1.8f,
+        Block.CoalOre => 2f,
+        Block.IronOre => 2.4f,
+        Block.GoldOre => 2.6f,
+        _ => float.PositiveInfinity,
     };
 
     /// <summary>Every texture the blocks name, each once.</summary>
@@ -136,7 +168,7 @@ public static class Blocks
             Cube(Block.IronOre, "Iron Ore", Addresses.Blocks.IronOre),
             Cube(Block.GoldOre, "Gold Ore", Addresses.Blocks.GoldOre),
             Cube(Block.Snow, "Snow", Addresses.Blocks.Snow),
-            Cube(Block.Ice, "Ice", Addresses.Blocks.Ice),
+            Cube(Block.Ice, "Ice", Addresses.Blocks.Ice, BlockLayer.Glossy),
             Sided(Block.Cactus, "Cactus", Addresses.Blocks.CactusTop, Addresses.Blocks.CactusSide, Addresses.Blocks.CactusTop),
             Plant(Block.TallGrass, "Tall Grass", Addresses.Blocks.TallGrass),
             Plant(Block.FlowerRed, "Poppy", Addresses.Blocks.FlowerRed),

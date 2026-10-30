@@ -1,0 +1,14 @@
+{
+  "version": 3,
+  "guid": "8b95208e525240b5bf6e4aa63bdf6706",
+  "import": {
+    "filter": "point",
+    "wrap": "clamp",
+    "mipmaps": "off",
+    "compression": "uncompressed"
+  },
+  "address": "blocks/crack_2.png",
+  "labels": [
+    "blocks"
+  ]
+}
