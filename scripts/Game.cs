@@ -74,6 +74,7 @@ public sealed class Game : IPlugin
             Icons = icons;
             Hands.Start(world);
             Sky.Start(world);
+            Clouds.Start(world);
             world.Preferences.Use<GameSettings>().Apply(world);
 
             while (true)
@@ -220,7 +221,8 @@ public sealed class Game : IPlugin
             {
                 seen = View(world, seen);
                 Sky.Step(world);
-                Air(world, streamer);
+                bool under = Air(world, streamer);
+                Clouds.Step(world, streamer.Terrain.Seed, Sky.Color, under);
             }
 
             Hands.Step(world, streamer);
@@ -277,8 +279,8 @@ public sealed class Game : IPlugin
     // The air the camera sees through: the sky's fog in the sky's color now, whole a little before
     // the nearest edge of the columns drawn, so the world fades out rather than ends; in water, the
     // water's, close, darker as the light goes, the sky its color too. Told every frame, which writes
-    // nothing while the fog is as told.
-    private static void Air(World world, Streamer streamer)
+    // nothing while the fog is as told. Whether the eye is under water.
+    private static bool Air(World world, Streamer streamer)
     {
         Vector3 eye = Players.Eye;
         (int x, int y, int z) = ((int)MathF.Floor(eye.X), (int)MathF.Floor(eye.Y), (int)MathF.Floor(eye.Z));
@@ -295,5 +297,7 @@ public sealed class Game : IPlugin
             world.SetClearColor(air.X, air.Y, air.Z);
             s_air = air;
         }
+
+        return under;
     }
 }

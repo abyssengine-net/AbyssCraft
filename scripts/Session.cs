@@ -89,6 +89,7 @@ public sealed class Session
         Streamer.Dispose();
         Hands.Hide(_world);
         Sky.Hide(_world);
+        Clouds.Hide(_world);
     }
 
     // The nearest dry land to the middle of the world, found outward in rings: where a new world's

@@ -80,6 +80,9 @@ public static class Sky
     /// <summary>How much of the day's light there is, from 0 at night to 1 by day.</summary>
     public static float Daylight { get; private set; } = 1f;
 
+    /// <summary>How near sunrise or sunset it is, from 0 with the sun well up or down to 1 with it on the horizon.</summary>
+    public static float Dusk { get; private set; }
+
     /// <summary>The time of day on a clock whose day starts at six in the morning, as the genre's does.</summary>
     public static string Clock
     {
@@ -97,7 +100,7 @@ public static class Sky
 
         // Whatever the last play left here, as a game on its own starts.
         (s_light, s_sun, s_moon, s_stars, s_sizes, s_shown) = (0, 0, 0, 0, new Sun(), default);
-        (s_warmth, s_shine, Time, Color, Daylight) = (-1f, -1f, Morning, DaySky, 1f);
+        (s_warmth, s_shine, Time, Color, Daylight, Dusk) = (-1f, -1f, Morning, DaySky, 1f, 0f);
 
         schedule.Add("Sun", [sun.Read()], context =>
         {
@@ -169,8 +172,8 @@ public static class Sky
         float high = toSun.Y;
 
         Daylight = SmoothStep(-0.18f, 0.12f, high);
-        float dusk = MathF.Exp(-(high / 0.14f) * (high / 0.14f));
-        Color = Vector3.Lerp(Vector3.Lerp(NightSky, DaySky, Daylight), DuskSky, 0.5f * dusk);
+        Dusk = MathF.Exp(-(high / 0.14f) * (high / 0.14f));
+        Color = Vector3.Lerp(Vector3.Lerp(NightSky, DaySky, Daylight), DuskSky, 0.5f * Dusk);
 
         if (s_light != 0)
         {
