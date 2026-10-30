@@ -19,6 +19,7 @@ public sealed class Column
     public const int Sections = Height / SectionHeight;
 
     private readonly Block[] _blocks = new Block[Size * Height * Size];
+    private readonly short[] _sky = new short[Size * Size];
 
     /// <summary>A column of air at column (<paramref name="x"/>, <paramref name="z"/>), each a column's width.</summary>
     public Column(int x, int z)
@@ -56,6 +57,76 @@ public sealed class Column
         for (int y = Height - 1; y >= 0; y--)
         {
             if (_blocks[Index(x, y, z)] != Block.Air)
+            {
+                return y;
+            }
+        }
+
+        return -1;
+    }
+
+    /// <summary>
+    /// How high the sky reaches down at (x, z): the highest block there that hides it, an opaque
+    /// one, or -1 for none. What is under it is in shade the deeper it is; leaves, water and glass
+    /// let the sky through.
+    /// </summary>
+    public int SkyAt(int x, int z) => _sky[(z * Size) + x];
+
+    /// <summary>
+    /// The lowest and highest sections the sky reaches down into anywhere in the column: those
+    /// holding its roof, the opaque blocks that shade everything under them.
+    /// </summary>
+    public (int Low, int High) Roof { get; private set; }
+
+    /// <summary>Finds where the sky reaches down to everywhere in the column: once it is made or read.</summary>
+    public void FindSky()
+    {
+        for (int z = 0; z < Size; z++)
+        {
+            for (int x = 0; x < Size; x++)
+            {
+                _sky[(z * Size) + x] = (short)Shelter(x, Height - 1, z);
+            }
+        }
+
+        FindRoof();
+    }
+
+    /// <summary>
+    /// Where the sky reaches down to at (x, z) after the block at (x, y, z) changed: higher for a
+    /// block that hides it put above where it reached, lower for the one that hid it taken away. The
+    /// heights before and after.
+    /// </summary>
+    public (int Was, int Now) SkyChanged(int x, int y, int z)
+    {
+        int was = _sky[(z * Size) + x];
+        int now = Blocks.Of(this[x, y, z]).Opaque ? Math.Max(was, y) : y == was ? Shelter(x, y - 1, z) : was;
+        _sky[(z * Size) + x] = (short)now;
+        if (now != was)
+        {
+            FindRoof();
+        }
+
+        return (was, now);
+    }
+
+    private void FindRoof()
+    {
+        int low = Height, high = 0;
+        foreach (short sky in _sky)
+        {
+            (low, high) = (Math.Min(low, Math.Max(sky, (short)0)), Math.Max(high, sky));
+        }
+
+        Roof = (low / SectionHeight, high / SectionHeight);
+    }
+
+    // The highest opaque block at (x, z) from `from` down; -1 for none.
+    private int Shelter(int x, int from, int z)
+    {
+        for (int y = from; y >= 0; y--)
+        {
+            if (Blocks.Of(_blocks[Index(x, y, z)]).Opaque)
             {
                 return y;
             }

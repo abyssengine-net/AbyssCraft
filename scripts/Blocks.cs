@@ -73,8 +73,10 @@ public sealed record BlockKind(Block Id, string Name, ImageAddress? Top, ImageAd
             return false;
         }
 
-        // Water against water, and glass against glass, are one body with no face between.
-        return !(neighbor.Id == Id && Id is Block.Water or Block.Glass);
+        // Water against water, glass against glass and leaves against leaves are one body with no
+        // face between: a canopy is drawn as its outside, which hides what little of its inside its
+        // leaves let through, at a fraction of the faces.
+        return !(neighbor.Id == Id && Id is Block.Water or Block.Glass or Block.Leaves);
     }
 }
 

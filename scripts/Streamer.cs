@@ -1,14 +1,17 @@
 using System.Collections.Concurrent;
+using System.Numerics;
 using Abyss.Core;
 using Abyss.Physics3D;
 
 namespace AbyssCraft;
 
 /// <summary>
-/// Keeps the world around the player made, meshed, drawn and solid: columns generated a ring beyond
-/// what is seen, meshed once the eight around them are generated, handed to the engine a few a
-/// frame, and dropped once far behind. Generating and meshing run on worker threads; everything that
-/// touches the engine happens in <see cref="Step"/>, on the engine's thread.
+/// Keeps the world around the player made, meshed and drawn: columns generated a ring beyond what is
+/// seen, meshed once the eight around them are generated, handed to the engine a few a frame, and
+/// dropped once far behind. The columns round the player's are solid too, with a collider a section
+/// for what the physics engine moves there; the player walks the blocks themselves. Generating,
+/// meshing and colliders' shapes run on worker threads; everything that touches the engine happens
+/// in <see cref="Step"/>, on the engine's thread.
 /// </summary>
 /// <remarks>
 /// A block changed (<see cref="SetBlock"/>) marks every section it touches — its own and those of
@@ -25,6 +28,9 @@ public sealed class Streamer
     /// <summary>How many finished columns are handed to the engine a frame, at most.</summary>
     private const int AppliedAFrame = 4;
 
+    /// <summary>How many columns out from the player's have colliders, each way.</summary>
+    private const int Near = 1;
+
     private readonly World _world;
     private readonly BlockAtlas _atlas;
     private readonly Terrain _terrain;
@@ -35,12 +41,16 @@ public sealed class Streamer
     private readonly Dictionary<(int X, int Z), Loaded> _columns = [];
     private readonly ConcurrentQueue<Column> _generated = new();
     private readonly ConcurrentQueue<(Loaded Column, int[] Changes, List<SectionMeshes> Sections)> _meshed = new();
+    private readonly ConcurrentQueue<(Loaded Column, int Job, int[] Changes, List<SectionShape> Sections)> _shaped = new();
     private readonly HashSet<(Loaded Column, int Section)> _changed = [];
     private readonly List<ulong> _toHide = [];
+    private readonly Sight _sight = new();
     private readonly int _workers = Math.Max(1, Environment.ProcessorCount - 2);
     private int _busy;
     private (int X, int Z) _center = (int.MinValue, int.MinValue);
     private List<(int X, int Z)> _byDistance = [];
+    private (int X, int Y, int Z) _eyeSection;
+    private bool _seen;
 
     /// <summary>A streamer of the world <paramref name="terrain"/> makes and <paramref name="save"/> keeps, drawn with <paramref name="atlas"/>.</summary>
     public Streamer(World world, BlockAtlas atlas, Terrain terrain, Physics3D physics, WorldSave? save)
@@ -66,6 +76,9 @@ public sealed class Streamer
     /// <summary>Sections drawn, each one to three entities.</summary>
     public int Sections { get; private set; }
 
+    /// <summary>Of <see cref="Sections"/>' entities, how many are hidden as the eye cannot see into them.</summary>
+    public int Unseen { get; private set; }
+
     /// <summary>
     /// A frame's work: what is near <paramref name="x"/>, <paramref name="z"/> asked for, nearest
     /// first; sections changed meshed again; and what workers finished handed to the engine.
@@ -76,6 +89,7 @@ public sealed class Streamer
         if (center != _center)
         {
             _center = center;
+            _seen = false;
             Order();
             DropFar();
         }
@@ -95,6 +109,7 @@ public sealed class Streamer
         CommandBuffer commands = _world.CreateCommandBuffer();
         bool any = Remesh(commands);
         any |= Apply(commands);
+        any |= Shape(commands);
         if (any)
         {
             _world.Apply(commands);
@@ -104,6 +119,42 @@ public sealed class Streamer
             }
 
             _toHide.Clear();
+        }
+    }
+
+    /// <summary>
+    /// Shows the sections the eye at <paramref name="eye"/> can see into and hides the rest (see
+    /// <see cref="Sight"/>), searched again as the eye goes into another section or the sections
+    /// drawn change. Each column's roof (<see cref="Column.Roof"/>) is shown wherever the eye is: a
+    /// section not drawn casts no shadow, and without the ground over it a cave is in the sun.
+    /// </summary>
+    public void See(Vector3 eye)
+    {
+        (int X, int Y, int Z) here = (FloorDiv((int)MathF.Floor(eye.X), Column.Size), (int)MathF.Floor(eye.Y / Column.SectionHeight), FloorDiv((int)MathF.Floor(eye.Z), Column.Size));
+        if (_seen && here == _eyeSection)
+        {
+            return;
+        }
+
+        (_seen, _eyeSection) = (true, here);
+        _sight.Look(eye, _center, ViewDistance + 2, (x, z) => _columns.TryGetValue((x, z), out Loaded? loaded) ? loaded.Openings : null);
+        Unseen = 0;
+        foreach (Loaded column in _columns.Values)
+        {
+            for (int at = 0; at < column.Pieces.Length; at++)
+            {
+                ref Piece piece = ref column.Pieces[at];
+                int section = at / 3;
+                bool sees = _sight.Sees(column.X, column.Z, section)
+                    || (column.Data is Column data && section >= data.Roof.Low && section <= data.Roof.High);
+                if (piece.Entity != 0 && piece.Hidden == sees)
+                {
+                    _world.SetVisibility(piece.Entity, sees ? EntityVisibility.Inherited : EntityVisibility.Hidden);
+                    piece.Hidden = !sees;
+                }
+
+                Unseen += piece.Entity != 0 && piece.Hidden ? 1 : 0;
+            }
         }
     }
 
@@ -132,13 +183,6 @@ public sealed class Streamer
         return _columns.TryGetValue(at, out Loaded? loaded) && loaded.Data is not null;
     }
 
-    /// <summary>Whether the column at a world position is generated and its colliders are in place: somewhere to stand.</summary>
-    public bool Solid(float x, float z)
-    {
-        (int X, int Z) at = (FloorDiv((int)MathF.Floor(x), Column.Size), FloorDiv((int)MathF.Floor(z), Column.Size));
-        return _columns.TryGetValue(at, out Loaded? loaded) && loaded.Collides;
-    }
-
     /// <summary>
     /// Changes the block at a world position, the sections it shows in marked to be meshed again
     /// this frame; false where no column is generated there, or above or below the world.
@@ -158,6 +202,7 @@ public sealed class Streamer
 
         column[x - (at.X * Column.Size), y, z - (at.Z * Column.Size)] = block;
         loaded.Edited = true;
+        (int skyWas, int skyNow) = column.SkyChanged(x - (at.X * Column.Size), y, z - (at.Z * Column.Size));
 
         // Every section holding a block beside this one, diagonals too: their faces and their
         // corners' shading may change with it.
@@ -176,6 +221,28 @@ public sealed class Streamer
                     if ((uint)(y + dy) < Column.Height)
                     {
                         _changed.Add((near, (y + dy) / Column.SectionHeight));
+                    }
+                }
+            }
+        }
+
+        // Where the sky reaches down to moved: the light under it changed as deep as it fades, and as
+        // far beside it as it spreads; and the roof may have, which is always drawn.
+        if (skyWas != skyNow)
+        {
+            _seen = false;
+            int from = Math.Max(0, Math.Min(skyWas, skyNow) - 7), to = Math.Min(Column.Height - 1, Math.Max(skyWas, skyNow) + 1);
+            for (int dz = -2; dz <= 2; dz++)
+            {
+                for (int dx = -2; dx <= 2; dx++)
+                {
+                    (int X, int Z) beside = (FloorDiv(x + dx, Column.Size), FloorDiv(z + dz, Column.Size));
+                    if (_columns.TryGetValue(beside, out Loaded? near) && near.Version != 0)
+                    {
+                        for (int section = from / Column.SectionHeight; section <= to / Column.SectionHeight; section++)
+                        {
+                            _changed.Add((near, section));
+                        }
                     }
                 }
             }
@@ -224,6 +291,8 @@ public sealed class Streamer
                         column = new Column(at.X, at.Z);
                         _terrain.Fill(column);
                     }
+
+                    column.FindSky();
 
                     _generated.Enqueue(column);
                 });
@@ -296,7 +365,12 @@ public sealed class Streamer
             }
 
             column.Changes[section]++;
-            Put(column, Mesher.MeshSection(new Neighborhood(around), _atlas, section), commands);
+            var neighborhood = new Neighborhood(around);
+            Put(column, Mesher.MeshSection(neighborhood, _atlas, section), commands);
+            if (column.Collides)
+            {
+                Collide(column, Mesher.Shape(neighborhood, section), commands);
+            }
         }
 
         _changed.Clear();
@@ -317,29 +391,118 @@ public sealed class Streamer
             {
                 if (column.Dropped || column.Changes[section.Section] != done.Changes[section.Section])
                 {
-                    section.Shape?.Dispose();
                     continue;
                 }
 
                 Put(column, section, commands);
                 any = true;
             }
-
-            column.Collides = !column.Dropped;
         }
 
         return any;
     }
 
     // One section's meshes: each layer's entity made, its mesh replaced, or both let go of when it
-    // has nothing; and its collider likewise.
+    // has nothing.
     private void Put(Loaded column, SectionMeshes meshes, CommandBuffer commands)
     {
+        if (column.Openings[meshes.Section] != meshes.Openings)
+        {
+            column.Openings[meshes.Section] = meshes.Openings;
+            _seen = false;
+        }
+
         for (int layer = 0; layer < meshes.Layers.Length; layer++)
         {
             Draw(column, meshes.Section, layer, meshes.Layers[layer], commands);
         }
+    }
 
+    // Colliders for the columns round the player's: a worker asked to shape each column come near,
+    // what workers finished made into colliders, and those of each column gone two past let go of.
+    private bool Shape(CommandBuffer commands)
+    {
+        bool any = false;
+        for (int dz = -Near; dz <= Near; dz++)
+        {
+            for (int dx = -Near; dx <= Near; dx++)
+            {
+                (int X, int Z) at = (_center.X + dx, _center.Z + dz);
+                if (!_columns.TryGetValue(at, out Loaded? loaded) || loaded.Collides || Neighbors(at) is not Column[] around)
+                {
+                    continue;
+                }
+
+                // Wanted from now: a section changed before the worker is done is shaped as it is meshed again.
+                loaded.Collides = true;
+                int job = ++loaded.ShapeJob;
+                int[] changes = (int[])loaded.Changes.Clone();
+                Interlocked.Increment(ref _busy);
+                Task.Run(() =>
+                {
+                    var shapes = new List<SectionShape>(Column.Sections);
+                    try
+                    {
+                        var neighborhood = new Neighborhood(around);
+                        for (int section = 0; section < Column.Sections; section++)
+                        {
+                            shapes.Add(Mesher.Shape(neighborhood, section));
+                        }
+                    }
+                    catch (Exception failed)
+                    {
+                        Log.Error($"column ({at.X}, {at.Z}) could not be shaped: {failed}");
+                    }
+
+                    _shaped.Enqueue((loaded, job, changes, shapes));
+                });
+            }
+        }
+
+        while (_shaped.TryDequeue(out var done))
+        {
+            Interlocked.Decrement(ref _busy);
+            foreach (SectionShape shape in done.Sections)
+            {
+                if (done.Column.Dropped || done.Job != done.Column.ShapeJob || done.Column.Changes[shape.Section] != done.Changes[shape.Section])
+                {
+                    shape.Shape?.Dispose();
+                    continue;
+                }
+
+                Collide(done.Column, shape, commands);
+                any = true;
+            }
+        }
+
+        foreach (Loaded column in _columns.Values)
+        {
+            if (!column.Collides || Distance((column.X, column.Z)) <= Near + 1)
+            {
+                continue;
+            }
+
+            column.Collides = false;
+            column.ShapeJob++;
+            for (int section = 0; section < Column.Sections; section++)
+            {
+                ref Piece collider = ref column.Colliders[section];
+                if (collider.Entity != 0)
+                {
+                    commands.Despawn(collider.Entity);
+                    _world.Release(collider.Mesh);
+                    collider = default;
+                    any = true;
+                }
+            }
+        }
+
+        return any;
+    }
+
+    // One section's collider made, its mesh replaced, or both let go of when it has nothing solid.
+    private void Collide(Loaded column, SectionShape meshes, CommandBuffer commands)
+    {
         ref Piece collider = ref column.Colliders[meshes.Section];
         if (meshes.Collision is null || meshes.Shape is null)
         {
@@ -394,6 +557,7 @@ public sealed class Streamer
         commands.SetMesh(entity, made, _atlas.MaterialOf((BlockLayer)layer));
         drawn = new Piece(entity, made);
         Sections++;
+        _seen = false;
     }
 
     // An entity at a section's corner.
@@ -509,8 +673,11 @@ public sealed class Streamer
 
         public bool Meshing { get; set; }
 
-        /// <summary>Whether its colliders are in place: what the player waits for to stand on it.</summary>
+        /// <summary>Whether it is near enough the player for colliders: made, or being made.</summary>
         public bool Collides { get; set; }
+
+        /// <summary>Which asking for its colliders is the one wanted: one a worker finishes after another, or after they were let go of, is thrown away.</summary>
+        public int ShapeJob { get; set; }
 
         public bool Dropped { get; set; }
 
@@ -523,9 +690,13 @@ public sealed class Streamer
         /// <summary>Each section's layer's entity and mesh, section by section, three layers each.</summary>
         public Piece[] Pieces { get; } = new Piece[Column.Sections * 3];
 
+        /// <summary>Which of each section's faces lead to which through it, all of them until it is meshed.</summary>
+        public ulong[] Openings { get; } = Enumerable.Repeat(AbyssCraft.Openings.All, Column.Sections).ToArray();
+
         /// <summary>Each section's collider's entity and mesh.</summary>
         public Piece[] Colliders { get; } = new Piece[Column.Sections];
     }
 
-    private record struct Piece(ulong Entity, MeshId Mesh);
+    // An entity and its mesh; hidden where the eye cannot see into its section.
+    private record struct Piece(ulong Entity, MeshId Mesh, bool Hidden = false);
 }

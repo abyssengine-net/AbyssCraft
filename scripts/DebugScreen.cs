@@ -53,13 +53,14 @@ partial class DebugScreen
         yield return string.Create(english, $"Facing: {Cardinal(Players.Facing)} ({Turned(Players.Yaw):F1} / {Players.Pitch:F1})");
         yield return $"Moving: {Moving()}";
         yield return string.Create(english, $"Time: {Sky.Clock}, daylight {Sky.Daylight * 100f:F0}%");
+        yield return $"Biome: {Game.Streamer?.Terrain.BiomeAt(x, z).ToString() ?? "none"}";
         yield return string.Empty;
 
         Streamer? streamer = Game.Streamer;
         yield return Hands.Looked is Target looked && streamer is not null
             ? string.Create(english, $"Looking at: {Blocks.Of(streamer.BlockAt(looked.X, looked.Y, looked.Z)).Name} at {looked.X} {looked.Y} {looked.Z}")
             : "Looking at: nothing in reach";
-        yield return string.Create(english, $"Sections: {streamer?.Sections ?? 0}, {world.VisibleCount()} drawn, view distance {streamer?.ViewDistance ?? 0}");
+        yield return string.Create(english, $"Sections: {streamer?.Sections ?? 0}, {streamer?.Unseen ?? 0} unseen, {world.VisibleCount()} drawn, view distance {streamer?.ViewDistance ?? 0}");
         if (Game.Session is Session session)
         {
             yield return string.Create(english, $"World: {session.Saved.Info.Name}, seed {session.Saved.Info.Seed}");

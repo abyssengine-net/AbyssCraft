@@ -215,6 +215,7 @@ public sealed class Game : IPlugin
         {
             Streamer streamer = session.Streamer;
             streamer.Step(Players.Feet.X, Players.Feet.Z);
+            streamer.See(Players.Eye);
             if (Players.Camera != 0)
             {
                 seen = View(world, seen);

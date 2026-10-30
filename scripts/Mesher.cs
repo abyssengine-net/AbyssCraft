@@ -25,6 +25,96 @@ public readonly record struct Neighborhood(Column[] Columns)
         int dz = z < 0 ? -1 : z >= Column.Size ? 1 : 0;
         return Columns[((dz + 1) * 3) + dx + 1][x - (dx * Column.Size), y, z - (dz * Column.Size)];
     }
+
+    /// <summary>Where the sky reaches down to at (x, z) of the middle column's space, across all nine columns; see <see cref="Column.SkyAt"/>.</summary>
+    public int SkyAt(int x, int z)
+    {
+        int dx = x < 0 ? -1 : x >= Column.Size ? 1 : 0;
+        int dz = z < 0 ? -1 : z >= Column.Size ? 1 : 0;
+        return Columns[((dz + 1) * 3) + dx + 1].SkyAt(x - (dx * Column.Size), z - (dz * Column.Size));
+    }
+}
+
+/// <summary>
+/// How much of the sky's light reaches each cell of a section and one block round it, from a tenth to
+/// all of it, worked out as a face asks and kept. Under where the sky reaches down to, light fades a
+/// sixth a block deeper; and a cell takes the light of an open cell up to two blocks beside it, a
+/// sixth less a block, through air only: so a cave is dark, its mouth dim, and the ground under a
+/// floating block in soft shade rather than black. The genre's skylight, without its flood fill.
+/// </summary>
+public sealed class SectionLight
+{
+    /// <summary>The least light anything has: deep in a cave, under no sky.</summary>
+    public const float Darkest = 0.18f;
+
+    // How much light is lost a block, down from the sky or sideways from an open cell.
+    private const float Step = 1f / 6f;
+
+    private const int Side = Column.Size + 2;
+
+    private static readonly (int X, int Z)[] Ways = [(1, 0), (-1, 0), (0, 1), (0, -1)];
+
+    private readonly Neighborhood _around;
+    private readonly int _bottom;
+    private readonly float[] _light = new float[Side * Side * Side];
+
+    /// <summary>The light of the section of <paramref name="around"/>'s middle column whose lowest block is at <paramref name="bottom"/>.</summary>
+    public SectionLight(Neighborhood around, int bottom)
+    {
+        _around = around;
+        _bottom = bottom;
+        _light.AsSpan().Fill(-1f);
+    }
+
+    /// <summary>The light at (x, y, z) of the middle column's space, x and z from -1 to 16 and y from a block below the section to a block above it.</summary>
+    public float At(int x, int y, int z)
+    {
+        int at = ((((y - _bottom + 1) * Side) + z + 1) * Side) + x + 1;
+        if (_light[at] < 0f)
+        {
+            _light[at] = Find(x, y, z);
+        }
+
+        return _light[at];
+    }
+
+    private float Find(int x, int y, int z)
+    {
+        float best = Open(x, y, z);
+        foreach ((int X, int Z) first in Ways)
+        {
+            (int x1, int z1) = (x + first.X, z + first.Z);
+            if (Blocks.Of(_around.At(x1, y, z1)).Opaque)
+            {
+                continue;
+            }
+
+            best = MathF.Max(best, Open(x1, y, z1) - Step);
+            foreach ((int X, int Z) second in Ways)
+            {
+                if (second.X == -first.X && second.Z == -first.Z)
+                {
+                    continue;
+                }
+
+                (int x2, int z2) = (x1 + second.X, z1 + second.Z);
+                if (!Blocks.Of(_around.At(x2, y, z2)).Opaque)
+                {
+                    best = MathF.Max(best, Open(x2, y, z2) - (2f * Step));
+                }
+            }
+        }
+
+        return MathF.Max(best, Darkest);
+    }
+
+    // The sky's light straight down at a cell: all of it above where the sky reaches down to, less a
+    // sixth a block below.
+    private float Open(int x, int y, int z)
+    {
+        int sky = _around.SkyAt(x, z);
+        return y > sky ? 1f : MathF.Max(Darkest, 1f - ((sky - y) * Step));
+    }
 }
 
 /// <summary>One mesh's vertices and triangles as they are gathered: grown as it goes.</summary>
@@ -150,9 +240,14 @@ public sealed class ShapeBuilder
 /// <summary>A section's meshes, one a layer, or none where the layer has nothing in the section.</summary>
 /// <param name="Section">Which section, from 0 at the bottom.</param>
 /// <param name="Layers">Its solid, cut-out and water meshes, by <see cref="BlockLayer"/>.</param>
-/// <param name="Collision">The faces a player stands on and walks into, merged; none where it has none.</param>
-/// <param name="Shape">Its collision mesh as the physics engine takes it, worked out where it was meshed.</param>
-public sealed record SectionMeshes(int Section, MeshBuilder?[] Layers, ShapeBuilder? Collision, MeshShape3D? Shape);
+/// <param name="Openings">Which of its faces lead to which through it: see <see cref="AbyssCraft.Openings"/>.</param>
+public sealed record SectionMeshes(int Section, MeshBuilder?[] Layers, ulong Openings);
+
+/// <summary>A section's collider, or none where it has nothing solid.</summary>
+/// <param name="Section">Which section, from 0 at the bottom.</param>
+/// <param name="Collision">The faces of its solid blocks toward what is not solid, merged.</param>
+/// <param name="Shape">That mesh as the physics engine takes it, worked out where it was made.</param>
+public sealed record SectionShape(int Section, ShapeBuilder? Collision, MeshShape3D? Shape);
 
 /// <summary>
 /// Makes a column's meshes: for every block, the faces that show — beside air, water, glass or
@@ -197,13 +292,14 @@ public static class Mesher
         var layers = new MeshBuilder?[3];
         if (around.Middle.Filled[section] == 0)
         {
-            return new SectionMeshes(section, layers, null, null);
+            return new SectionMeshes(section, layers, Openings.All);
         }
 
         Span<float> corners = stackalloc float[12];
         Span<float> uvs = stackalloc float[8];
         Span<float> shades = stackalloc float[4];
         int bottom = section * Column.SectionHeight;
+        var light = new SectionLight(around, bottom);
         for (int y = bottom; y < bottom + Column.SectionHeight; y++)
         {
             for (int z = 0; z < Column.Size; z++)
@@ -221,7 +317,7 @@ public static class Mesher
                     int localY = y - bottom;
                     if (kind.Shape == BlockShape.Cross)
                     {
-                        Cross(into, atlas.Rect(kind.Side), x, localY, z, corners, uvs, shades);
+                        Cross(into, atlas.Rect(kind.Side), x, localY, z, light.At(x, y, z), corners, uvs, shades);
                         continue;
                     }
 
@@ -243,7 +339,7 @@ public static class Mesher
                         }
                         else
                         {
-                            Shade(around, face, x, y, z, shades);
+                            Shade(around, light, face, x, y, z, shades);
                         }
 
                         into.Quad(corners, face.Nx, face.Ny, face.Nz, uvs, shades);
@@ -260,8 +356,14 @@ public static class Mesher
             }
         }
 
+        return new SectionMeshes(section, layers, Openings.Of(around.Middle, section));
+    }
+
+    /// <summary>A section's collider: its <see cref="Collision"/> mesh, and the shape the physics engine makes of it, worked out here.</summary>
+    public static SectionShape Shape(Neighborhood around, int section)
+    {
         ShapeBuilder? collision = Collision(around, section);
-        return new SectionMeshes(section, layers, collision, collision is null ? null : MeshShape3D.Prepare(collision.Data));
+        return new SectionShape(section, collision, collision is null ? null : MeshShape3D.Prepare(collision.Data));
     }
 
     // A face's corners: from its base, across, then up, then back; the tops of water lowered.
@@ -290,10 +392,12 @@ public static class Mesher
     }
 
     // Each corner's light: the two blocks beside it and the one diagonal to it, in the layer the face
-    // looks into, darken it; both sides filled hide the diagonal, as it cannot be seen past them.
-    private static void Shade(Neighborhood around, Face face, int x, int y, int z, Span<float> shades)
+    // looks into, darken it; both sides filled hide the diagonal, as it cannot be seen past them. And
+    // as much of the sky's light as reaches the open cells round the corner, as one.
+    private static void Shade(Neighborhood around, SectionLight light, Face face, int x, int y, int z, Span<float> shades)
     {
         int fx = x + face.Nx, fy = y + face.Ny, fz = z + face.Nz;
+        float front = light.At(fx, fy, fz);
         for (int i = 0; i < 4; i++)
         {
             int su = i is 1 or 2 ? 1 : -1;
@@ -304,7 +408,24 @@ public static class Mesher
             bool side2 = Fills(around.At(fx + ux, fy + uy, fz + uz));
             bool corner = Fills(around.At(fx + ax + ux, fy + ay + uy, fz + az + uz));
             int open = side1 && side2 ? 0 : 3 - ((side1 ? 1 : 0) + (side2 ? 1 : 0) + (corner ? 1 : 0));
-            shades[i] = Occlusion[open];
+            float sky = front;
+            int cells = 1;
+            if (!side1)
+            {
+                (sky, cells) = (sky + light.At(fx + ax, fy + ay, fz + az), cells + 1);
+            }
+
+            if (!side2)
+            {
+                (sky, cells) = (sky + light.At(fx + ux, fy + uy, fz + uz), cells + 1);
+            }
+
+            if (!corner && !(side1 && side2))
+            {
+                (sky, cells) = (sky + light.At(fx + ax + ux, fy + ay + uy, fz + az + uz), cells + 1);
+            }
+
+            shades[i] = Occlusion[open] * (sky / cells);
         }
     }
 
@@ -432,11 +553,11 @@ public static class Mesher
 
     private static bool Solid(Block block) => Blocks.Of(block).Solid;
 
-    // A plant: two planes crossing on the block's diagonals, lit from above, seen from both sides.
-    private static void Cross(MeshBuilder into, TileRect rect, int x, int y, int z, Span<float> corners, Span<float> uvs, Span<float> shades)
+    // A plant: two planes crossing on the block's diagonals, as lit as the sky reaches it, seen from both sides.
+    private static void Cross(MeshBuilder into, TileRect rect, int x, int y, int z, float lit, Span<float> corners, Span<float> uvs, Span<float> shades)
     {
         Texture(rect, uvs);
-        shades.Fill(1f);
+        shades.Fill(lit);
         const float In = 0.15f, Out = 0.85f;
         ReadOnlySpan<float> first = [x + In, y, z + In, x + Out, y, z + Out, x + Out, y + 1, z + Out, x + In, y + 1, z + In];
         ReadOnlySpan<float> second = [x + In, y, z + Out, x + Out, y, z + In, x + Out, y + 1, z + In, x + In, y + 1, z + Out];
