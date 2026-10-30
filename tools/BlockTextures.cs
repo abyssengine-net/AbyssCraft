@@ -140,6 +140,76 @@ foreach ((string name, _) in tiles)
 
 Console.WriteLine($"{materials} bits' materials written into {bits}");
 
+// The game's icon (Player settings, settings/player.json): a grass block as the inventory draws one
+// (scripts/Icons.cs), seen from above and to the side, its sides shaded, at 256 pixels, each texel
+// a block of them; written where there is none yet, or with --force.
+string icon = Path.Combine(game, "assets", "icon.png");
+if (force || !File.Exists(icon))
+{
+    File.WriteAllBytes(icon, Png.Encode(IconOf(GrassTop(), GrassSide(Grass), 256), 256, 256));
+    if (!File.Exists(icon + ".abyss"))
+    {
+        File.WriteAllText(icon + ".abyss", $$"""
+            {
+              "version": 3,
+              "guid": "{{Guid.NewGuid():N}}"
+            }
+
+            """);
+    }
+
+    Console.WriteLine($"the icon drawn into {icon}");
+}
+
+// A cube filling a square of `size`: its top a diamond twice as wide as it is tall, its two sides
+// below it, each pixel the texel under its middle, the left side a fifth darker and the right more.
+static Rgba[] IconOf(Rgba[] top, Rgba[] side, int size)
+{
+    var pixels = new Rgba[size * size];
+    float margin = size / 32f;
+    float wide = size - (2f * margin);
+    float half = wide / 2f, quarter = wide / 4f, tall = wide / 2f;
+    float middle = size / 2f;
+    // Down a little, so the cube stands in the middle of its square: it is as tall as it is wide.
+    float lift = (size - (quarter * 2f) - tall) / 2f;
+    for (int py = 0; py < size; py++)
+    {
+        for (int px = 0; px < size; px++)
+        {
+            float x = px + 0.5f - middle, y = py + 0.5f - lift;
+            float u = ((x / half) + (y / quarter)) / 2f, v = ((y / quarter) - (x / half)) / 2f;
+            if (u is >= 0f and < 1f && v is >= 0f and < 1f)
+            {
+                pixels[(py * size) + px] = Texel(top, u, v, 1f);
+                continue;
+            }
+
+            float across = (x + half) / half;
+            float down = (y - quarter - (across * quarter)) / tall;
+            if (across is >= 0f and < 1f && down is >= 0f and < 1f)
+            {
+                pixels[(py * size) + px] = Texel(side, across, down, 0.8f);
+                continue;
+            }
+
+            across = x / half;
+            down = (y - (2f * quarter) + (across * quarter)) / tall;
+            if (across is >= 0f and < 1f && down is >= 0f and < 1f)
+            {
+                pixels[(py * size) + px] = Texel(side, across, down, 0.62f);
+            }
+        }
+    }
+
+    return pixels;
+}
+
+static Rgba Texel(Rgba[] texture, float u, float v, float light)
+{
+    Rgba texel = texture[(Math.Min((int)(v * Size), Size - 1) * Size) + Math.Min((int)(u * Size), Size - 1)];
+    return new Rgba((byte)(texel.R * light), (byte)(texel.G * light), (byte)(texel.B * light), texel.A);
+}
+
 
 
 // ---------------------------------------------------------------------------------------------

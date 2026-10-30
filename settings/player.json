@@ -1,0 +1,21 @@
+{
+  "abyssPlayer": 1,
+  "company": "Null Software LLC",
+  "product": "AbyssCraft",
+  "version": "0.1.0",
+  "icon": {
+    "path": "icon.png",
+    "guid": "f9bdd1671f324223949b6aab6c322a4b"
+  },
+  "description": "AbyssCraft",
+  "copyright": "© Null Software LLC, 2026",
+  "window": {
+    "fullscreen": "windowed",
+    "width": 1280,
+    "height": 720,
+    "resizable": true
+  },
+  "mac": {
+    "bundleIdentifier": "com.nullsoftware.abysscraft"
+  }
+}
