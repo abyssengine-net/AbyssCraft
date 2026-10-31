@@ -1,0 +1,116 @@
+{
+  "abyssScene": 9,
+  "assets": [],
+  "entities": [
+    {
+      "id": 268304127772202,
+      "name": "Nuke Cloud",
+      "transform": {},
+      "components": {
+        "ParticleEmitter": {
+          "duration": 1,
+          "looping": false,
+          "play_on_awake": false,
+          "start_lifetime": {
+            "RandomBetween": {
+              "min": 7,
+              "max": 12
+            }
+          },
+          "start_speed": {
+            "RandomBetween": {
+              "min": 0.5,
+              "max": 2.5
+            }
+          },
+          "start_size": {
+            "RandomBetween": {
+              "min": 6,
+              "max": 12
+            }
+          },
+          "gravity": {
+            "Constant": -0.12
+          },
+          "simulation_space": "World",
+          "max_particles": 3000,
+          "rate_over_time": {
+            "Constant": 0
+          },
+          "shape": {
+            "Sphere": {
+              "radius": 3,
+              "thickness": 1
+            }
+          },
+          "randomize_direction": 1,
+          "size_over_lifetime": {
+            "Curve": {
+              "keys": [
+                {
+                  "time": 0,
+                  "value": 0.6
+                },
+                {
+                  "time": 1,
+                  "value": 2.4
+                }
+              ]
+            }
+          },
+          "color_over_lifetime": {
+            "Gradient": {
+              "keys": [
+                {
+                  "time": 0,
+                  "color": {
+                    "Srgba": {
+                      "red": 0.75,
+                      "green": 0.42,
+                      "blue": 0.22,
+                      "alpha": 0
+                    }
+                  }
+                },
+                {
+                  "time": 0.06,
+                  "color": {
+                    "Srgba": {
+                      "red": 0.55,
+                      "green": 0.36,
+                      "blue": 0.26,
+                      "alpha": 0.92
+                    }
+                  }
+                },
+                {
+                  "time": 0.35,
+                  "color": {
+                    "Srgba": {
+                      "red": 0.4,
+                      "green": 0.37,
+                      "blue": 0.35,
+                      "alpha": 0.85
+                    }
+                  }
+                },
+                {
+                  "time": 1,
+                  "color": {
+                    "Srgba": {
+                      "red": 0.58,
+                      "green": 0.57,
+                      "blue": 0.56,
+                      "alpha": 0
+                    }
+                  }
+                }
+              ]
+            }
+          },
+          "blending": "Alpha"
+        }
+      }
+    }
+  ]
+}

@@ -57,6 +57,8 @@ var tiles = new (string Name, Func<Rgba[]> Draw)[]
     ("torch", Torch),
     ("lantern", Lantern),
     ("crystal", Crystal),
+    ("nuke_side", NukeSide),
+    ("nuke_top", NukeTop),
 };
 
 // The ten stages a block cracks through as it is dug at (scripts/Hands.cs), drawn over it darkening
@@ -809,6 +811,83 @@ static Rgba[] Crystal()
         }
     }
 
+    return p;
+}
+
+// A nuclear bomb's side: a steel drum banded top and bottom with yellow and black hazard stripes, and
+// in the middle a dark display, its unlit segments faintly red, where its countdown glows once it
+// is armed: scripts/Nukes.cs draws the digits over it, two of three by five at x 4 and 8, y 6.
+static Rgba[] NukeSide()
+{
+    Rgba[] steel = Ramp(0x3a3f45, 0x4b5158, 0x5d646c, 0x70777f);
+    Rgba yellow = Rgba.Hex(0xf2c230), black = Rgba.Hex(0x1c1c1e), panel = Rgba.Hex(0x0e1012), unlit = Rgba.Hex(0x2a0c0a), rivet = Rgba.Hex(0x8a9098);
+    Rgba[] p = Fill(steel[1]);
+    Speckle(p, steel, 2, seed: 71, cells: 2, share: 0.25);
+    Speckle(p, steel, 0, seed: 72, cells: 1, share: 0.15);
+    for (int x = 0; x < Size; x++)
+    {
+        foreach (int y in (int[])[1, 2, 13, 14])
+        {
+            Set(p, x, y, ((x + y) / 2) % 2 == 0 ? yellow : black);
+        }
+    }
+
+    for (int y = 5; y <= 11; y++)
+    {
+        for (int x = 3; x <= 12; x++)
+        {
+            Set(p, x, y, panel);
+        }
+    }
+
+    // Each digit's place an unlit eight: every segment but the two holes in the middle column.
+    foreach (int left in (int[])[4, 8])
+    {
+        for (int y = 0; y < 5; y++)
+        {
+            for (int x = 0; x < 3; x++)
+            {
+                if (!(x == 1 && y is 1 or 3))
+                {
+                    Set(p, left + x, 6 + y, unlit);
+                }
+            }
+        }
+    }
+
+    Stroke(p, rivet, (2, 4), (13, 4), (2, 12), (13, 12));
+    return p;
+}
+
+// A nuclear bomb's top and bottom: steel round a yellow disc with the black trefoil that says what
+// it is, three blades round a hub.
+static Rgba[] NukeTop()
+{
+    Rgba[] steel = Ramp(0x3a3f45, 0x4b5158, 0x5d646c, 0x70777f);
+    Rgba yellow = Rgba.Hex(0xf2c230), black = Rgba.Hex(0x1c1c1e);
+    Rgba[] p = Fill(steel[1]);
+    Speckle(p, steel, 2, seed: 73, cells: 2, share: 0.25);
+    for (int y = 0; y < Size; y++)
+    {
+        for (int x = 0; x < Size; x++)
+        {
+            double dx = x - 7.5, dy = 7.5 - y;
+            double away = Math.Sqrt((dx * dx) + (dy * dy));
+            if (away > 6.6)
+            {
+                continue;
+            }
+
+            // A blade wherever the angle is within 30 degrees of down, or of a third of a turn either
+            // side: one blade below the hub and two above it, as the symbol is drawn.
+            double angle = (Math.Atan2(dy, dx) * 180d / Math.PI) + 360d;
+            double fromBlade = Math.Abs(((angle - 270d) % 120d + 120d) % 120d - 60d);
+            bool blade = away is >= 2.4 and <= 5.4 && fromBlade >= 30d;
+            Set(p, x, y, away < 1.4 || blade || away > 6.0 ? black : yellow);
+        }
+    }
+
+    Frame(p, steel[0]);
     return p;
 }
 

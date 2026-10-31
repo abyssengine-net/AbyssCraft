@@ -98,6 +98,19 @@ public static class Drops
         Spawn(world, block, 1, new Vector3(x + 0.5f, y + 0.5f, z + 0.5f), new Vector3(MathF.Cos(angle) * outward, s_random.Range(2f, 3f), MathF.Sin(angle) * outward), 0f);
     }
 
+    /// <summary>A whole stack thrown down at <paramref name="at"/>, up and out to one side: what a player carried, as they die.</summary>
+    public static void Scatter(World world, Stack stack, Vector3 at)
+    {
+        if (stack.IsEmpty)
+        {
+            return;
+        }
+
+        float angle = s_random.Range(0f, MathF.Tau);
+        float outward = s_random.Range(0.5f, 2.5f);
+        Spawn(world, stack.Block, stack.Count, at, new Vector3(MathF.Cos(angle) * outward, s_random.Range(2f, 4f), MathF.Sin(angle) * outward), 0f);
+    }
+
     /// <summary>
     /// A blast at <paramref name="at"/>: every item lying within <paramref name="reach"/> of it thrown
     /// away from it, at up to <paramref name="strength"/> meters a second, harder the nearer, and up.

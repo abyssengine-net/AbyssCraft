@@ -58,6 +58,9 @@ public enum Block : ushort
 
     /// <summary>Crystals growing in deep caves, glowing cold.</summary>
     Crystal,
+
+    /// <summary>A nuclear bomb: armed as it is put down, it counts ten seconds down and goes off (<see cref="Nukes"/>).</summary>
+    Nuke,
 }
 
 /// <summary>How a block is drawn: nothing, a cube, two crossed planes, as a plant is, or a torch's stick; or not at all, an item that is never placed.</summary>
@@ -207,6 +210,14 @@ public static class Blocks
         _ => block,
     };
 
+    /// <summary>What a block is carried as, picked with the middle button: a torch on a wall the torch, and air and water nothing.</summary>
+    public static Block ItemOf(Block block) => block switch
+    {
+        Block.TorchNorth or Block.TorchSouth or Block.TorchEast or Block.TorchWest => Block.Torch,
+        Block.Water => Block.Air,
+        _ => block,
+    };
+
     /// <summary>
     /// How long a block takes to break, in seconds of Attack held on it: a plant at once, what is
     /// soft in half a second or so, wood and stone in one or two, ore longest; and what nothing
@@ -217,7 +228,7 @@ public static class Blocks
         Block.TallGrass or Block.FlowerRed or Block.FlowerYellow => 0f,
         Block.Torch or Block.TorchNorth or Block.TorchSouth or Block.TorchEast or Block.TorchWest => 0f,
         Block.Crystal => 0.45f,
-        Block.Lantern => 0.8f,
+        Block.Lantern or Block.Nuke => 0.8f,
         Block.Leaves => 0.3f,
         Block.Snow => 0.35f,
         Block.Cactus => 0.4f,
@@ -286,6 +297,7 @@ public static class Blocks
             Torch(Block.TorchWest),
             Cube(Block.Lantern, "Lantern", Addresses.Blocks.Lantern),
             Plant(Block.Crystal, "Crystal", Addresses.Blocks.Crystal),
+            Sided(Block.Nuke, "Nuclear Bomb", Addresses.Blocks.NukeTop, Addresses.Blocks.NukeSide, Addresses.Blocks.NukeTop),
         ];
 
         for (int i = 0; i < table.Length; i++)

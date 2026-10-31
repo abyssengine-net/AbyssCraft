@@ -236,8 +236,9 @@ public static class Players
     public static bool Crouching { get; private set; }
 
     /// <summary>
-    /// Whether the player flies, Jump pressed twice quickly: no gravity, faster, up with Jump and
-    /// down with Crouch, until Jump is pressed twice again or it comes down on the ground.
+    /// Whether the player flies, Jump pressed twice quickly in Creative: no gravity, faster, up with
+    /// Jump and down with Crouch, until Jump is pressed twice again, it comes down on the ground, or
+    /// the world leaves Creative.
     /// </summary>
     public static bool Flying { get; private set; }
 
@@ -347,11 +348,15 @@ public static class Players
             bool up = context.Input.Held(Actions.Player.Jump);
             bool jump = s_jump || up;
             s_jump = false;
+            // Only Creative flies: a double tap does nothing in Survival, and the player flying as the
+            // world leaves Creative falls.
             if (s_toggleFlying)
             {
-                Flying = !Flying;
+                Flying = !Flying && Modes.Creative;
                 s_toggleFlying = false;
             }
+
+            Flying &= Modes.Creative;
 
             // Crouch held in the air while flying takes it down rather than crouching it.
             Crouching = down && !Flying;
@@ -453,6 +458,15 @@ public static class Players
         s_face = saved is null ? (0f, 0f) : (saved.Yaw, saved.Pitch);
         s_place = true;
         (Flying, s_toggleFlying, s_sinceJump, s_sprint, s_sprintPressed, s_wasMoving) = (saved?.Flying ?? false, false, float.MaxValue, false, false, false);
+    }
+
+    /// <summary>Puts the player at <paramref name="feet"/>, still, on foot and facing as it did: where it comes back to after dying.</summary>
+    public static void Respawn(Vector3 feet)
+    {
+        Spawn = feet;
+        s_exact = true;
+        s_place = true;
+        (Flying, s_toggleFlying, s_push) = (false, false, Vector3.Zero);
     }
 
     // What the body made heard this step: a splash as it falls into water, a landing as it comes

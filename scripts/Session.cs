@@ -37,11 +37,12 @@ public sealed class Session
         WorldSave save;
         PlayerState? player = null;
         IReadOnlyList<DropState> drops = [];
+        IReadOnlyList<ArmedState> armed = [];
         try
         {
             save = start.Saved is WorldInfo info
-                ? WorldSave.Open(world, info, out player, out drops)
-                : WorldSave.Create(world, start.Name ?? "New World", start.Seed);
+                ? WorldSave.Open(world, info, out player, out drops, out armed)
+                : WorldSave.Create(world, start.Name ?? "New World", start.Seed, start.Mode);
         }
         catch (Exception failed) when (failed is IOException or UnauthorizedAccessException or InvalidOperationException or JsonException or KeyNotFoundException or FormatException)
         {
@@ -55,35 +56,34 @@ public sealed class Session
             ViewDistance = world.Preferences.Use<GameSettings>().ViewDistance,
         };
 
+        // A new world's player starts with nothing: what Survival has is dug, and Creative has it all.
         Sea.Clear();
         Inventory.Clear();
         if (player is not null)
         {
             Inventory.Restore(player.Slots, player.Selected);
         }
-        else
-        {
-            // What a new world's player starts with: there is no making anything.
-            Inventory.Add(Block.Torch, Inventory.Most);
-            Inventory.Add(Block.Lantern, 16);
-            Inventory.Add(Block.Rocket, Inventory.Most);
-        }
 
+        Modes.Begin(save.Info.Mode);
+        Health.Begin(player?.Life ?? Health.Most, player?.Breath ?? Health.MostBreath);
         Players.Arrive(Land(terrain), player);
         Drops.Clear(world);
         Drops.Restore(world, drops);
+        Nukes.Clear(world);
+        Nukes.Restore(armed);
         Sky.Time = save.Info.Time;
-        Log.Info($"playing {save.Info.Name}, seed {save.Info.Seed}, {(player is null ? "new" : "as it was left")}");
+        Log.Info($"playing {save.Info.Name} in {Modes.Name(save.Info.Mode)}, seed {save.Info.Seed}, {(player is null ? "new" : "as it was left")}");
         return new Session(world, save, streamer);
     }
 
-    /// <summary>Saves it: every column changed, where the player is and what they carry, and the items lying about.</summary>
+    /// <summary>Saves it: every column changed, its mode, where the player is, what they carry and how they are, the items lying about and the bombs armed.</summary>
     public void Save()
     {
         try
         {
             int columns = Streamer.SaveEdited();
-            Saved.Write(new PlayerState(Players.Feet, Players.Yaw, Players.Pitch, Inventory.Selected, Inventory.Snapshot(), Players.Flying), Sky.Time, Drops.Saved);
+            var player = new PlayerState(Players.Feet, Players.Yaw, Players.Pitch, Inventory.Selected, Inventory.Snapshot(), Players.Flying, Health.Life, Health.Breath);
+            Saved.Write(player, Sky.Time, Drops.Saved, Modes.Current, Nukes.Saved);
             Log.Info($"saved {Saved.Info.Name}: {columns} columns changed");
         }
         catch (Exception failed) when (failed is IOException or UnauthorizedAccessException)
@@ -100,6 +100,7 @@ public sealed class Session
         Hands.Hide(_world);
         Drops.Clear(_world);
         Rockets.Clear(_world);
+        Nukes.Clear(_world);
         Sky.Hide(_world);
         Clouds.Hide(_world);
     }

@@ -16,7 +16,97 @@
     column-gap: 4px;
 }
 
-/* The HUD while a menu is over the title, with no world to play. */
+/* Life and breath in Survival, above the hotbar: ten hearts at its left end and, while the head is
+   under water or still short of breath, ten bubbles at its right. Its width is the hotbar's, nine
+   slots of 60 and eight gaps of 4. */
+.status {
+    position: absolute;
+    left: 0px;
+    bottom: 82px;
+    width: 100%;
+    flex-direction: row;
+    justify-content: center;
+}
+
+.bars {
+    width: 572px;
+    flex-direction: row;
+    justify-content: space-between;
+}
+
+.hearts {
+    flex-direction: row;
+    column-gap: 2px;
+}
+
+.bubbles {
+    flex-direction: row;
+    column-gap: 2px;
+}
+
+.heart {
+    width: 18px;
+    height: 18px;
+}
+
+.bubble {
+    width: 18px;
+    height: 18px;
+}
+
+/* A line said for a while above the bars: the mode switched to, a death. */
+.notice-row {
+    position: absolute;
+    left: 0px;
+    bottom: 118px;
+    width: 100%;
+    flex-direction: row;
+    justify-content: center;
+}
+
+.notice {
+    font-size: 28px;
+    text-shadow: 3px 3px #3f3f3f;
+    color: #ffffff;
+}
+
+/* The whole view reddened a moment as the player is hurt. */
+.hurt {
+    position: absolute;
+    left: 0px;
+    top: 0px;
+    width: 100%;
+    height: 100%;
+    background-color: #c0000050;
+}
+
+/* The whole view whitened by a bomb going off, fading a step at a time. */
+.flash {
+    position: absolute;
+    left: 0px;
+    top: 0px;
+    width: 100%;
+    height: 100%;
+    background-color: #ffffff;
+}
+
+.flash.f1 {
+    background-color: #ffffffc8;
+}
+
+.flash.f2 {
+    background-color: #ffffff90;
+}
+
+.flash.f3 {
+    background-color: #ffffff58;
+}
+
+.flash.f4 {
+    background-color: #ffffff28;
+}
+
+/* The HUD while a menu is over the title, with no world to play; and what is not showing now. */
 .hidden {
     display: none;
 }

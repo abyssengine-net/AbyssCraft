@@ -201,4 +201,62 @@ public static class Inventory
             Version++;
         }
     }
+
+    /// <summary>
+    /// A block on Creative's screen clicked, as the genre has it: with nothing on the cursor, a whole
+    /// stack of it picked up; with something, what the cursor carries thrown away.
+    /// </summary>
+    public static void Take(Block block)
+    {
+        Cursor = Cursor.IsEmpty ? new Stack(block, Most) : default;
+        Version++;
+    }
+
+    /// <summary>Holds the hotbar slot with <paramref name="block"/> in it, the first; false where none has.</summary>
+    public static bool SelectHolding(Block block)
+    {
+        for (int slot = 0; slot < Hotbar; slot++)
+        {
+            if (!s_slots[slot].IsEmpty && s_slots[slot].Block == block)
+            {
+                Select(slot);
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /// <summary>A whole stack of <paramref name="block"/> into the hotbar, as Creative's pick gives one: the first empty slot, else the one held, and held.</summary>
+    public static void Give(Block block)
+    {
+        int slot = Selected;
+        for (int each = 0; each < Hotbar; each++)
+        {
+            if (s_slots[each].IsEmpty)
+            {
+                slot = each;
+                break;
+            }
+        }
+
+        s_slots[slot] = new Stack(block, Most);
+        Selected = slot;
+        Version++;
+    }
+
+    /// <summary>Takes every slot's stack and the cursor's away, as the player dies: what they carried, to drop where they fell.</summary>
+    public static Stack[] Empty()
+    {
+        List<Stack> carried = [.. s_slots.Where(stack => !stack.IsEmpty)];
+        if (!Cursor.IsEmpty)
+        {
+            carried.Add(Cursor);
+        }
+
+        Array.Clear(s_slots);
+        Cursor = default;
+        Version++;
+        return [.. carried];
+    }
 }

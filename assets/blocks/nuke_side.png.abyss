@@ -1,0 +1,14 @@
+{
+  "version": 3,
+  "guid": "bb3935834b514a35a6f4d4f46c953733",
+  "import": {
+    "filter": "point",
+    "wrap": "clamp",
+    "mipmaps": "off",
+    "compression": "uncompressed"
+  },
+  "address": "blocks/nuke_side.png",
+  "labels": [
+    "blocks"
+  ]
+}

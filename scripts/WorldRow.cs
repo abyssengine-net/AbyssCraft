@@ -14,7 +14,7 @@ partial class WorldRow
     {
         (_info, _screen, _sure) = (info, screen, false);
         // In English, as the rest of the game is, whatever the system's language.
-        OpenLabel.SetText(string.Create(CultureInfo.InvariantCulture, $"{info.Name}  ·  {info.Played.ToLocalTime():d MMM yyyy, HH:mm}"));
+        OpenLabel.SetText(string.Create(CultureInfo.InvariantCulture, $"{info.Name}  ·  {Modes.Name(info.Mode)}  ·  {info.Played.ToLocalTime():d MMM, HH:mm}"));
         DeleteLabel.Text = "Delete";
     }
 

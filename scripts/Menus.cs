@@ -31,8 +31,8 @@ public enum PauseChoice
     QuitToTitle,
 }
 
-/// <summary>A world to play: a new one named and seeded, or one saved.</summary>
-public sealed record WorldStart(string? Name, int Seed, WorldInfo? Saved);
+/// <summary>A world to play: a new one named, seeded and in the mode chosen, or one saved.</summary>
+public sealed record WorldStart(string? Name, int Seed, WorldInfo? Saved, Mode Mode = Mode.Survival);
 
 /// <summary>
 /// The menus, each a document opened over the world, holding the game, until it is answered: the

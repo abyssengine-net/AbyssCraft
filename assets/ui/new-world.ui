@@ -93,6 +93,31 @@
       }
     },
     {
+      "id": 72200000000012,
+      "name": "Game Mode",
+      "parent": 0,
+      "components": {
+        "Node": {},
+        "Button": {},
+        "UiClasses": {
+          "0": "button mode"
+        }
+      }
+    },
+    {
+      "id": 72200000000013,
+      "name": "Game Mode Label",
+      "parent": 6,
+      "components": {
+        "Text": {
+          "0": "Game Mode: Survival"
+        },
+        "UiClasses": {
+          "0": "button-label"
+        }
+      }
+    },
+    {
       "id": 72200000000007,
       "name": "Buttons",
       "parent": 0,
@@ -106,7 +131,7 @@
     {
       "id": 72200000000008,
       "name": "Create",
-      "parent": 6,
+      "parent": 8,
       "components": {
         "Node": {},
         "Button": {},
@@ -118,7 +143,7 @@
     {
       "id": 72200000000009,
       "name": "Create Label",
-      "parent": 7,
+      "parent": 9,
       "components": {
         "Text": {
           "0": "Create World"
@@ -131,7 +156,7 @@
     {
       "id": 72200000000010,
       "name": "Back",
-      "parent": 6,
+      "parent": 8,
       "components": {
         "Node": {},
         "Button": {},
@@ -143,7 +168,7 @@
     {
       "id": 72200000000011,
       "name": "Back Label",
-      "parent": 9,
+      "parent": 11,
       "components": {
         "Text": {
           "0": "Back"

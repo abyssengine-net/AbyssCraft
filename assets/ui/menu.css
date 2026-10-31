@@ -68,6 +68,11 @@
     width: 255px;
 }
 
+/* New World's Game Mode, a little below the seed. */
+.button.mode {
+    margin-top: 16px;
+}
+
 .button-label {
     font-size: 32px;
     color: #ffffff;

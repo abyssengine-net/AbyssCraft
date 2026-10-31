@@ -4,10 +4,12 @@ namespace AbyssCraft;
 
 /// <summary>
 /// The inventory, <c>ui/inventory.ui</c>, opened over the world with E and holding the game while
-/// it is open: the 27 slots of the inventory above the hotbar's nine. The mouse going down on a
-/// slot — not a whole click — picks a stack up onto the pointer, puts it down, adds it to a stack of
-/// its block or swaps it with another (<see cref="Inventory.Click"/>), as the genre has it; what the
-/// pointer carries is drawn just off its tip. E or Escape closes it, what it carries put back.
+/// it is open: the 27 slots of the inventory above the hotbar's nine, or in Creative every block
+/// there is (<see cref="Modes.Items"/>). The mouse going down on a slot — not a whole click — picks a
+/// stack up onto the pointer, puts it down, adds it to a stack of its block or swaps it with another
+/// (<see cref="Inventory.Click"/>), as the genre has it; one of Creative's blocks gives a whole stack
+/// of it, or throws away what the pointer carries (<see cref="Inventory.Take"/>). What the pointer
+/// carries is drawn just off its tip. E or Escape closes it, what it carries put back.
 /// </summary>
 partial class InventoryScreen
 {
@@ -15,7 +17,8 @@ partial class InventoryScreen
     // the slot clicked.
     private static readonly Vector2 Off = new(10f, 10f);
 
-    private readonly SlotView[] _slots = new SlotView[Inventory.Size];
+    private SlotView[] _slots = [];
+    private SlotView[] _blocks = [];
     private int _drawn = -1;
 
     /// <summary>The screen shown now, from its OnShown to its OnHidden; null while none is.</summary>
@@ -27,12 +30,25 @@ partial class InventoryScreen
     partial void OnShown()
     {
         Current = this;
-        // The hotbar's slots in the row below, the inventory's above, each telling the inventory its click.
-        for (int slot = 0; slot < Inventory.Size; slot++)
+        bool creative = Modes.Creative;
+        Title.SetText(creative ? "Blocks" : "Inventory");
+
+        // The hotbar's slots in the row below, and above them the inventory's or Creative's blocks,
+        // each telling the inventory its click.
+        _slots = new SlotView[creative ? Inventory.Hotbar : Inventory.Size];
+        for (int slot = 0; slot < _slots.Length; slot++)
         {
             int clicked = slot;
             _slots[slot] = (slot < Inventory.Hotbar ? Belt : Store).Add<SlotView>();
             _slots[slot].Pressed += () => Inventory.Click(clicked, half: false);
+        }
+
+        _blocks = creative ? new SlotView[Modes.Items.Count] : [];
+        for (int i = 0; i < _blocks.Length; i++)
+        {
+            Block block = Modes.Items[i];
+            _blocks[i] = Store.Add<SlotView>();
+            _blocks[i].Pressed += () => Inventory.Take(block);
         }
 
         _drawn = -1;
@@ -51,13 +67,21 @@ partial class InventoryScreen
     /// <summary>A frame of the screen: the slots drawn again where the inventory changed, and what the pointer carries kept under it.</summary>
     internal void Step(Icons icons)
     {
-        if (_slots[0] is null)
+        if (_slots.Length == 0 || _slots[0] is null)
         {
             return;
         }
 
         if (_drawn != Inventory.Version)
         {
+            if (_drawn == -1)
+            {
+                for (int i = 0; i < _blocks.Length; i++)
+                {
+                    _blocks[i].Show(new Stack(Modes.Items[i], 1), held: false, icons);
+                }
+            }
+
             ReadOnlySpan<Stack> slots = Inventory.Slots;
             for (int slot = 0; slot < _slots.Length; slot++)
             {

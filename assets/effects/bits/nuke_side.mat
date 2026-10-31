@@ -1,0 +1,16 @@
+{
+  "abyssMaterial": 2,
+  "ids": {
+    "blocks": "bb3935834b514a35a6f4d4f46c953733",
+    "shader": "15d6fcd4dbda4f5aa4e366fb9795be58"
+  },
+  "shader": "shaders/terrain.wgsl",
+  "textures": {
+    "blocks": "blocks/nuke_side.png"
+  },
+  "values": {
+    "alpha_mode": "mask",
+    "reflectance": 0.15,
+    "roughness": 1
+  }
+}

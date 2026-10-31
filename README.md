@@ -26,18 +26,31 @@ the browser with it.
 - **Day and night**: a day lasts twenty minutes. The sun and the moon cross the sky, the stars come
   out at night, and clouds drift past overhead. The shadows they cast turn a quarter of a degree at a
   time, so they stand still in between instead of crawling at every frame.
-- **Moving around**: walk, sprint, jump, crouch (which stops you walking off an edge), swim, and fly
-  by pressing Jump twice quickly.
-- **Building**: dig blocks out, each taking as long as it is hard, cracking as it goes and dropping
-  as an item to pick up, and place them, with a 36-slot inventory and a 9-slot hotbar.
+- **Survival and Creative**: a world is made in either mode, and X switches between them at any
+  time. In Survival blocks are dug for, each taking as long as it is hard, and used up as they are
+  placed, and you have health. In Creative every block is in the inventory to take, any block breaks
+  at once, bedrock too, nothing runs out or drops, nothing hurts, and you fly by pressing Jump twice
+  quickly. A new world starts with nothing in hand either way.
+- **Health**: ten hearts in Survival. A fall from higher than three blocks hurts, landing in water
+  does not; under water your breath runs out after fifteen seconds and then you drown; blasts hurt
+  the nearer they are. Unhurt for a few seconds, you heal. When you die, what you carried drops where
+  you fell and you come back on dry land ten to sixteen blocks away.
+- **Moving around**: walk, sprint, jump, crouch (which stops you walking off an edge), swim, and in
+  Creative fly.
+- **Building**: dig blocks out, cracking as they go and dropping as items to pick up, and place them,
+  with a 36-slot inventory and a 9-slot hotbar; the middle button picks the block looked at.
 - **Light**: torches stand on a block or lean out from its side, and a lantern block glows; each
   lights the blocks round it warm, as far as fourteen blocks, by night and in caves, and the crystals
-  light theirs cold. A new world starts with 64 torches and 16 lanterns; a torch drops when the block
-  holding it is broken. One held in the hand lights the way as one put down there would, and a
-  broken block's bits, items lying about and rockets are lit by the light where they are.
-- **Rockets**: a new world starts with 64. Held, Use fires one straight ahead, trailing smoke; it
-  goes off at the first thing it meets, or after four seconds in the air, clearing the blocks within
-  six and a half of it in fire and smoke and throwing back anything near.
+  light theirs cold. A torch drops when the block holding it is broken. One held in the hand lights
+  the way as one put down there would, and a broken block's bits, items lying about and rockets are
+  lit by the light where they are.
+- **Rockets**: held, Use fires one straight ahead, trailing smoke; it goes off at the first thing it
+  meets, or after four seconds in the air, clearing the blocks within six and a half of it in fire
+  and smoke and throwing back anything near.
+- **Nuclear bombs**: one put down counts ten seconds down on its display, beeping, and flashes white
+  for the last two. Then it clears every block within 24 of it in a blast sweeping out over half a
+  second: the sky flashes white, fire bursts out, a mushroom cloud rises over the crater and the sea
+  floods in. Another bomb or a rocket's blast sets one off at once; broken in time, it never goes off.
 - **Sounds and particles**: every block breaks and is stepped on with a sound of what it is made of,
   and flies apart into bits that are lit like the world around them; a hard fall kicks up bits of
   the ground landed on.
@@ -53,13 +66,15 @@ the browser with it.
 | Move | W A S D, or the arrow keys | Left stick |
 | Look | Mouse | Right stick |
 | Jump, swim up, fly up | Space | A |
-| Fly | Jump twice quickly | A twice quickly |
+| Fly (Creative) | Jump twice quickly | A twice quickly |
 | Crouch, fly down | Left Shift | Right stick press |
 | Sprint (press once) | Left Ctrl | Left stick press |
 | Break a block (hold) | Left mouse button | Right trigger |
 | Place a block, fire a rocket | Right mouse button | Left trigger |
 | Pick a hotbar slot | 1 to 9, or the mouse wheel | Left and right bumpers |
-| Inventory | E | Y |
+| Pick the block looked at | Middle mouse button | |
+| Inventory, or every block in Creative | E | Y |
+| Switch between Survival and Creative | X | |
 | Pause | Escape | Start |
 | Debug screen | F3 | |
 
@@ -67,7 +82,8 @@ Sprint stays on once pressed, until you stop moving, crouch or walk into somethi
 block drops are picked up as you come within a block of them, while the inventory has room.
 
 In the inventory, drag a stack to move it, put it on a stack of the same block to add to that stack,
-or drop it on another stack to swap the two.
+or drop it on another stack to swap the two. In Creative, click a block to take a stack of it, and
+click one while carrying a stack to throw that stack away.
 
 ## Saves
 
@@ -99,7 +115,7 @@ the editor; the packages it uses, Physics 3D and Physics 2D, are restored from
 | Folder | What is in it |
 | --- | --- |
 | `assets/` | The block textures, sounds, menus and their styles, the font, the scene and the effects |
-| `scripts/` | The game's C#: terrain, meshing, lighting, the player, the inventory, menus and saves |
+| `scripts/` | The game's C#: terrain, meshing, lighting, the player and their health, the inventory, the modes, rockets and bombs, menus and saves |
 | `shaders/` | The game's own WGSL shaders: the terrain and the water, with its waves, lit by the sky, fire and crystals; the sun, the stars and the clouds |
 | `settings/` | The project's settings: Player, the build, input, the interface and packages |
 | `tools/` | The programs that draw the block textures and make the sounds |

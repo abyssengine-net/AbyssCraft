@@ -7,8 +7,8 @@
 // Each material breaks and is stepped on in four variants: a break is the whole of it, a step a short
 // quiet one of the same make. Stone crunches, dry and gritty; wood knocks and rings low; dirt thumps and
 // crumbles; gravel crunches in sharp grains; grass rustles high; sand hisses softly; snow squeaks.
-// Glass shatters into tinkles, water splashes and bubbles, a menu button clicks, and something
-// picked up pops.
+// Glass shatters into tinkles, water splashes and bubbles, a menu button clicks, something picked
+// up pops, the player grunts as it is hurt, and a bomb beeps as it counts down and roars as it goes.
 
 const int Rate = 44100;
 
@@ -48,6 +48,11 @@ sounds.Add(("pickup", Pickup));
 sounds.Add(("launch", Launch));
 sounds.Add(("explosion1", Explosion));
 sounds.Add(("explosion2", Explosion));
+sounds.Add(("hurt1", Hurt));
+sounds.Add(("hurt2", Hurt));
+sounds.Add(("hurt3", Hurt));
+sounds.Add(("beep", Beep));
+sounds.Add(("nuke", Nuke));
 
 int written = 0;
 for (int i = 0; i < sounds.Count; i++)
@@ -222,6 +227,45 @@ static float[] Explosion(Random random)
     Noise(into, random, 0, 0.004, 0.45, 0.9, Biquad.LowPass(500 * Vary(random, 0.1), 0.7));
     Noise(into, random, 0, 0.002, 0.12, 0.35, Biquad.BandPass(1400, 0.7));
     Grains(into, random, 40, 0.15, 1.2, 0.002, 0.01, 0.06, 0.25, () => Biquad.BandPass(1800 * Vary(random, 0.4), 0.9));
+    return into;
+}
+
+// The player hurt: a dull blow and a short grunt, a low voice falling, breathy.
+static float[] Hurt(Random random)
+{
+    float[] into = Buffer(0.24);
+    Thump(into, random, 110 * Vary(random, 0.1), 0.045, 0.9);
+    Chirp(into, 0.01, 240 * Vary(random, 0.08), 140 * Vary(random, 0.08), 0.13, 0.07, 0.55);
+    Noise(into, random, 0.01, 0.006, 0.06, 0.3, Biquad.BandPass(650 * Vary(random, 0.15), 1.2));
+    return into;
+}
+
+// A bomb's countdown: a short hard beep, a tone with its odd overtones, as a timer's buzzer has.
+static float[] Beep(Random random)
+{
+    float[] into = Buffer(0.12);
+    double phase = random.NextDouble() * Math.Tau;
+    for (int i = 0; i < into.Length; i++)
+    {
+        double t = (double)i / Rate;
+        phase += Math.Tau * 1320 / Rate;
+        double envelope = Math.Min(1, t / 0.004) * Math.Min(1, (0.12 - t) / 0.015);
+        double tone = Math.Sin(phase) + (Math.Sin(3 * phase) / 3) + (Math.Sin(5 * phase) / 6);
+        into[i] += (float)(tone * envelope * 0.4);
+    }
+
+    return into;
+}
+
+// A bomb going off: a crack, then a low roar rolling on for seconds and rumbling as it fades.
+static float[] Nuke(Random random)
+{
+    float[] into = Buffer(6.0);
+    Click(into, random, 0, 1.0, Biquad.LowPass(5000, 0.7));
+    Thump(into, random, 38 * Vary(random, 0.05), 1.2, 1.4);
+    Noise(into, random, 0, 0.01, 2.0, 1.0, Biquad.LowPass(220, 0.7));
+    Noise(into, random, 0, 0.003, 0.35, 0.6, Biquad.LowPass(1200, 0.7));
+    Grains(into, random, 160, 0.2, 5.0, 0.004, 0.03, 0.05, 0.3, () => Biquad.LowPass(400 * Vary(random, 0.4), 0.8));
     return into;
 }
 

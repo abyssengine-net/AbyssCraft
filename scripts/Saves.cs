@@ -5,19 +5,26 @@ using Abyss.Core;
 
 namespace AbyssCraft;
 
-/// <summary>A world saved: its folder, what it is called, its seed, and when it was made and last played.</summary>
-public sealed record WorldInfo(string Folder, string Name, int Seed, DateTime Created, DateTime Played, float Time = Sky.Morning);
+/// <summary>A world saved: its folder, what it is called, its seed, when it was made and last played, the time of day, and its mode.</summary>
+public sealed record WorldInfo(string Folder, string Name, int Seed, DateTime Created, DateTime Played, float Time = Sky.Morning, Mode Mode = Mode.Survival);
 
-/// <summary>Where the player was in a world, which way they looked, what they carried, and whether they flew.</summary>
-public sealed record PlayerState(Vector3 Feet, float Yaw, float Pitch, int Selected, Stack[] Slots, bool Flying = false);
+/// <summary>
+/// Where the player was in a world, which way they looked, what they carried, whether they flew, and
+/// how much life (half hearts) and breath (seconds) they had.
+/// </summary>
+public sealed record PlayerState(Vector3 Feet, float Yaw, float Pitch, int Selected, Stack[] Slots, bool Flying = false, int Life = Health.Most, float Breath = Health.MostBreath);
 
 /// <summary>A block's item lying in a world (<see cref="Drops"/>): what, how many, where, and how long it has lain.</summary>
 public sealed record DropState(Block Block, int Count, Vector3 At, float Age);
 
+/// <summary>A bomb armed in a world (<see cref="Nukes"/>): where, and how many seconds it has left.</summary>
+public sealed record ArmedState(int X, int Y, int Z, float Left);
+
 /// <summary>
 /// A world kept in the player's data folder, under <c>worlds/</c>, a folder each: <c>world.json</c>
-/// with its name, seed, times, the player and the items lying about, and <c>chunks/</c> with each column changed since it was
-/// made, compressed. A column never changed is not kept, as the seed makes it again the same.
+/// with its name, seed, times, mode, the player, the items lying about and the bombs armed, and
+/// <c>chunks/</c> with each column changed since it was made, compressed. A column never changed is
+/// not kept, as the seed makes it again the same.
 /// </summary>
 /// <remarks>
 /// Each file is written beside itself and moved over the old one once whole, so a game stopped while
@@ -55,7 +62,7 @@ public sealed class WorldSave
         {
             try
             {
-                found.Add(ReadInfo(each, out _, out _));
+                found.Add(ReadInfo(each, out _, out _, out _));
             }
             catch (Exception unread) when (unread is IOException or JsonException or InvalidDataException or KeyNotFoundException or FormatException)
             {
@@ -66,9 +73,9 @@ public sealed class WorldSave
         return [.. found.OrderByDescending(info => info.Played)];
     }
 
-    /// <summary>Makes a new world called <paramref name="name"/> of <paramref name="seed"/>, in a folder named for it.</summary>
+    /// <summary>Makes a new world called <paramref name="name"/> of <paramref name="seed"/>, played in <paramref name="mode"/>, in a folder named for it.</summary>
     /// <exception cref="InvalidOperationException">The game keeps no data.</exception>
-    public static WorldSave Create(World world, string name, int seed)
+    public static WorldSave Create(World world, string name, int seed, Mode mode)
     {
         string folder = Worlds(world) ?? throw new InvalidOperationException("the game keeps no data, so a world cannot be saved");
         string stem = string.Concat(name.Trim().Select(c => char.IsLetterOrDigit(c) ? c : '-')).Trim('-');
@@ -81,17 +88,17 @@ public sealed class WorldSave
 
         Directory.CreateDirectory(Path.Combine(root, ChunksFolder));
         DateTime now = DateTime.UtcNow;
-        var save = new WorldSave(root, new WorldInfo(Path.GetFileName(root), name.Trim().Length > 0 ? name.Trim() : "World", seed, now, now));
-        save.Write(null, Sky.Morning);
+        var save = new WorldSave(root, new WorldInfo(Path.GetFileName(root), name.Trim().Length > 0 ? name.Trim() : "World", seed, now, now, Mode: mode));
+        save.Write(null, Sky.Morning, mode: mode);
         return save;
     }
 
-    /// <summary>Opens a world listed, with where the player was in it, none for a world never played, and the items lying in it.</summary>
+    /// <summary>Opens a world listed, with where the player was in it, none for a world never played, the items lying in it and the bombs armed.</summary>
     /// <exception cref="IOException">It cannot be read.</exception>
-    public static WorldSave Open(World world, WorldInfo info, out PlayerState? player, out IReadOnlyList<DropState> drops)
+    public static WorldSave Open(World world, WorldInfo info, out PlayerState? player, out IReadOnlyList<DropState> drops, out IReadOnlyList<ArmedState> armed)
     {
         string root = Path.Combine(Worlds(world) ?? throw new IOException("the game keeps no data"), info.Folder);
-        WorldInfo read = ReadInfo(root, out player, out drops);
+        WorldInfo read = ReadInfo(root, out player, out drops, out armed);
         Directory.CreateDirectory(Path.Combine(root, ChunksFolder));
         return new WorldSave(root, read);
     }
@@ -143,10 +150,13 @@ public sealed class WorldSave
         Replace(ChunkFile(column.X, column.Z), packed.GetBuffer().AsSpan(0, (int)packed.Length));
     }
 
-    /// <summary>Saves what the world is, its time of day, where the player is in it and the items lying in it, played now.</summary>
-    public void Write(PlayerState? player, float time, IReadOnlyList<DropState>? drops = null)
+    /// <summary>
+    /// Saves what the world is, its time of day, its mode (as it was, where none is given), where the
+    /// player is in it, the items lying in it and the bombs armed, played now.
+    /// </summary>
+    public void Write(PlayerState? player, float time, IReadOnlyList<DropState>? drops = null, Mode? mode = null, IReadOnlyList<ArmedState>? armed = null)
     {
-        Info = Info with { Played = DateTime.UtcNow, Time = time };
+        Info = Info with { Played = DateTime.UtcNow, Time = time, Mode = mode ?? Info.Mode };
         using var text = new MemoryStream();
         using (var json = new Utf8JsonWriter(text, new JsonWriterOptions { Indented = true }))
         {
@@ -157,6 +167,7 @@ public sealed class WorldSave
             json.WriteString("created", Info.Created);
             json.WriteString("played", Info.Played);
             json.WriteNumber("time", Info.Time);
+            json.WriteString("mode", Info.Mode == Mode.Creative ? "creative" : "survival");
             if (player is not null)
             {
                 json.WriteStartObject("player");
@@ -167,6 +178,8 @@ public sealed class WorldSave
                 json.WriteNumber("pitch", player.Pitch);
                 json.WriteNumber("selected", player.Selected);
                 json.WriteBoolean("flying", player.Flying);
+                json.WriteNumber("life", player.Life);
+                json.WriteNumber("breath", player.Breath);
                 json.WriteStartArray("slots");
                 foreach (Stack stack in player.Slots)
                 {
@@ -199,6 +212,23 @@ public sealed class WorldSave
                 json.WriteEndArray();
             }
 
+            // Each bomb as [x, y, z, seconds left].
+            if (armed is { Count: > 0 })
+            {
+                json.WriteStartArray("nukes");
+                foreach (ArmedState bomb in armed)
+                {
+                    json.WriteStartArray();
+                    json.WriteNumberValue(bomb.X);
+                    json.WriteNumberValue(bomb.Y);
+                    json.WriteNumberValue(bomb.Z);
+                    json.WriteNumberValue(bomb.Left);
+                    json.WriteEndArray();
+                }
+
+                json.WriteEndArray();
+            }
+
             json.WriteEndObject();
         }
 
@@ -209,7 +239,8 @@ public sealed class WorldSave
 
     private static string? Worlds(World world) => world.Preferences.Folder is string folder ? Path.Combine(folder, WorldsFolder) : null;
 
-    private static WorldInfo ReadInfo(string root, out PlayerState? player, out IReadOnlyList<DropState> drops)
+    // A world played before there were modes is Survival.
+    private static WorldInfo ReadInfo(string root, out PlayerState? player, out IReadOnlyList<DropState> drops, out IReadOnlyList<ArmedState> armed)
     {
         using JsonDocument document = JsonDocument.Parse(File.ReadAllBytes(Path.Combine(root, WorldFile)));
         JsonElement json = document.RootElement;
@@ -219,7 +250,23 @@ public sealed class WorldSave
             json.GetProperty("seed").GetInt32(),
             json.GetProperty("created").GetDateTime(),
             json.GetProperty("played").GetDateTime(),
-            json.TryGetProperty("time", out JsonElement time) && time.TryGetSingle(out float day) ? day % 1f : Sky.Morning);
+            json.TryGetProperty("time", out JsonElement time) && time.TryGetSingle(out float day) ? day % 1f : Sky.Morning,
+            json.TryGetProperty("mode", out JsonElement mode) && mode.GetString() == "creative" ? Mode.Creative : Mode.Survival);
+
+        var bombs = new List<ArmedState>();
+        if (json.TryGetProperty("nukes", out JsonElement nukes) && nukes.ValueKind == JsonValueKind.Array)
+        {
+            foreach (JsonElement bomb in nukes.EnumerateArray())
+            {
+                if (bomb.ValueKind == JsonValueKind.Array && bomb.GetArrayLength() >= 4
+                    && bomb[0].TryGetInt32(out int x) && bomb[1].TryGetInt32(out int y) && bomb[2].TryGetInt32(out int z) && bomb[3].TryGetSingle(out float left))
+                {
+                    bombs.Add(new ArmedState(x, y, z, left));
+                }
+            }
+        }
+
+        armed = bombs;
 
         var lying = new List<DropState>();
         if (json.TryGetProperty("drops", out JsonElement items) && items.ValueKind == JsonValueKind.Array)
@@ -257,7 +304,9 @@ public sealed class WorldSave
                 saved.GetProperty("pitch").GetSingle(),
                 saved.GetProperty("selected").GetInt32(),
                 slots,
-                saved.TryGetProperty("flying", out JsonElement flying) && flying.ValueKind == JsonValueKind.True);
+                saved.TryGetProperty("flying", out JsonElement flying) && flying.ValueKind == JsonValueKind.True,
+                saved.TryGetProperty("life", out JsonElement life) && life.TryGetInt32(out int left) ? Math.Clamp(left, 1, Health.Most) : Health.Most,
+                saved.TryGetProperty("breath", out JsonElement breath) && breath.TryGetSingle(out float held) ? Math.Clamp(held, 0f, Health.MostBreath) : Health.MostBreath);
         }
 
         return info;

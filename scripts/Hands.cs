@@ -16,7 +16,9 @@ public readonly record struct Target(int X, int Y, int Z, int Nx, int Ny, int Nz
 /// What the player's hands do: find the block looked at within reach, outline it, dig at it with
 /// Attack until it breaks and place the block held against it with Use, again and again while the
 /// button is held, as the genre does. What is broken drops as an item to be picked up (<see cref="Drops"/>)
-/// and what is placed comes out of the hotbar slot held, which 1 to 9 and the wheel pick.
+/// and what is placed comes out of the hotbar slot held, which 1 to 9 and the wheel pick, and the
+/// middle button picks the block looked at; in Creative any block breaks at once, nothing drops and
+/// nothing is used up (<see cref="Modes"/>).
 /// </summary>
 /// <remarks>
 /// A block breaks once Attack has been held on it for as long as it takes
@@ -128,8 +130,9 @@ public static class Hands
             world.SetVisibility(s_outline, s_shown ? EntityVisibility.Visible : EntityVisibility.Hidden);
         }
 
-        // A rocket held is shot, not placed, whether a block is looked at or not.
-        if (Holding == Block.Rocket && s_placing && s_placeWait <= 0f && Inventory.TakeHeld())
+        // A rocket held is shot, not placed, whether a block is looked at or not; in Creative none is
+        // used up.
+        if (Holding == Block.Rocket && s_placing && s_placeWait <= 0f && (Modes.Creative || Inventory.TakeHeld()))
         {
             Rockets.Fire(world, Players.Eye, Players.Facing);
             s_placeWait = Rockets.FireEvery;
@@ -140,6 +143,11 @@ public static class Hands
             s_dug = null;
             Crack(world);
             return;
+        }
+
+        if (Players.Looking && input.Pressed(Actions.Player.Pick))
+        {
+            Pick(streamer.BlockAt(target.X, target.Y, target.Z));
         }
 
         // A block broken or placed waits its time before the next; one that could not be, as a block
@@ -170,7 +178,7 @@ public static class Hands
         }
 
         s_dugFor += elapsed;
-        if (s_dugFor >= Blocks.BreakSecondsOf(block))
+        if (s_dugFor >= BreakSeconds(block))
         {
             (s_dug, s_dugFor) = (null, 0f);
             if (Break(world, streamer, at))
@@ -189,10 +197,17 @@ public static class Hands
         }
     }
 
+    // How long a block takes to break: as long as its kind takes in Survival, and at once in
+    // Creative, bedrock too; air and water never.
+    private static float BreakSeconds(Block block) =>
+        !Modes.Creative ? Blocks.BreakSecondsOf(block)
+        : block is Block.Air or Block.Water ? float.PositiveInfinity
+        : 0f;
+
     // The cracks of the block dug at, at the stage its digging has reached; hidden where none is.
     private static void Crack(World world)
     {
-        int stage = s_dug is { } dug && Blocks.BreakSecondsOf(dug.Block) is var seconds && float.IsFinite(seconds) && seconds > 0f
+        int stage = s_dug is { } dug && BreakSeconds(dug.Block) is var seconds && float.IsFinite(seconds) && seconds > 0f
             ? Math.Min((int)(s_dugFor / seconds * Cracks.Count), Cracks.Count - 1)
             : -1;
         if (stage >= 0 && s_dug is { } at)
@@ -234,36 +249,50 @@ public static class Hands
         }
     }
 
-    // Bedrock stays; a plant or a torch standing on what is broken, or a torch on its side, goes with
-    // it, having nothing to hold it; and what each gives drops where it was, to be picked up. It is
-    // heard, and flies apart in bits shaded as deep under the sky as it was.
+    // Bedrock stays but in Creative; a plant or a torch standing on what is broken, or a torch on its
+    // side, goes with it, having nothing to hold it; and in Survival what each gives drops where it
+    // was, to be picked up. It is heard, and flies apart in bits shaded as deep under the sky as it was.
     private static bool Break(World world, Streamer streamer, Target at)
     {
         Block broken = streamer.BlockAt(at.X, at.Y, at.Z);
-        if (broken == Block.Bedrock)
+        if (broken == Block.Bedrock && !Modes.Creative)
         {
             return false;
         }
 
         streamer.SetBlock(at.X, at.Y, at.Z, Block.Air);
-        Drops.Burst(world, Blocks.DropOf(broken), at.X, at.Y, at.Z);
         Sounds.Broken(world, broken, at.X, at.Y, at.Z);
         Bits.Burst(world, broken, at.X, at.Y, at.Z, streamer.LightAround(at.X, at.Y, at.Z));
         Sea.Opened(at.X, at.Y, at.Z);
         var fell = new List<(int X, int Y, int Z, Block Block)>();
         streamer.LetFall(at.X, at.Y, at.Z, fell);
-        foreach ((int x, int y, int z, Block held) in fell)
+        if (!Modes.Creative)
         {
-            Drops.Burst(world, Blocks.DropOf(held), x, y, z);
+            Drops.Burst(world, Blocks.DropOf(broken), at.X, at.Y, at.Z);
+            foreach ((int x, int y, int z, Block held) in fell)
+            {
+                Drops.Burst(world, Blocks.DropOf(held), x, y, z);
+            }
         }
 
         return true;
     }
 
+    // The middle button on a block: the hotbar slot holding it held; in Creative, where none does, a
+    // stack of it given, into an empty slot of the hotbar or else the one held.
+    private static void Pick(Block block)
+    {
+        Block item = Blocks.ItemOf(block);
+        if (item != Block.Air && !Inventory.SelectHolding(item) && Modes.Creative)
+        {
+            Inventory.Give(item);
+        }
+    }
+
     // The block held, against the side looked at, into air, water or a plant, and never into the
-    // player; one fewer held for it, and heard. An item, which is no block, is never placed. A torch
-    // stands on a block's top or leans out from its side, on a block that is solid and whole, and
-    // never under one or in water.
+    // player; one fewer held for it but in Creative, and heard. An item, which is no block, is never
+    // placed. A torch stands on a block's top or leans out from its side, on a block that is solid and
+    // whole, and never under one or in water. A bomb put down is armed.
     private static bool Place(World world, Streamer streamer, Target at)
     {
         if (Holding == Block.Air || Blocks.Of(Holding).Shape == BlockShape.Item)
@@ -292,7 +321,16 @@ public static class Hands
         }
 
         Sounds.Placed(world, placed, x, y, z);
-        Inventory.TakeHeld();
+        if (!Modes.Creative)
+        {
+            Inventory.TakeHeld();
+        }
+
+        if (placed == Block.Nuke)
+        {
+            Nukes.Arm(x, y, z);
+        }
+
         return true;
     }
 

@@ -55,6 +55,10 @@ public static class Sky
     private const float DayAmbient = 500f;
     private const float NightAmbient = 50f;
 
+    // A bomb's flare at its height, and how long it takes to fade.
+    private const float FlareAmbient = 10000f;
+    private const float FlareFades = 3f;
+
     private const int StarCount = 700;
 
     private static readonly Vector3 DaySky = new(0.6f, 0.76f, 0.98f);
@@ -65,6 +69,7 @@ public static class Sky
     private static readonly Vector3 MoonLight = new(0.62f, 0.72f, 1f);
     private static readonly Vector3 DayAmbientColor = new(0.86f, 0.9f, 1f);
     private static readonly Vector3 NightAmbientColor = new(0.45f, 0.55f, 0.9f);
+    private static readonly Vector3 FlareColor = new(1f, 0.93f, 0.8f);
 
     private static ulong s_light;
     private static ulong s_sun;
@@ -77,6 +82,7 @@ public static class Sky
     private static float s_warmth = -1f;
     private static float s_shine = -1f;
     private static float s_lightTurn = float.NaN;
+    private static float s_flare;
 
     /// <summary>The time of day, as a share of a day from sunrise: a quarter is noon, a half sunset, three quarters midnight.</summary>
     public static float Time { get; set; } = Morning;
@@ -100,6 +106,9 @@ public static class Sky
         }
     }
 
+    /// <summary>A bomb gone off, seen by <paramref name="strength"/> from 0 to 1: everything lit warm white a moment, fading.</summary>
+    public static void Flare(float strength) => s_flare = MathF.Max(s_flare, Math.Clamp(strength, 0f, 1f));
+
     /// <summary>Adds the system that finds the light the sun and the moon shine with.</summary>
     public static void Add(Schedule schedule)
     {
@@ -108,7 +117,7 @@ public static class Sky
         // Whatever the last play left here, as a game on its own starts.
         (s_light, s_sun, s_moon, s_stars, s_sizes, s_shown) = (0, 0, 0, 0, new Sun(), default);
         (s_warmth, s_shine, Time, Color, Daylight, Dusk) = (-1f, -1f, Morning, DaySky, 1f, 0f);
-        s_lightTurn = float.NaN;
+        (s_lightTurn, s_flare) = (float.NaN, 0f);
 
         schedule.Add("Sun", [sun.Read()], context =>
         {
@@ -202,11 +211,14 @@ public static class Sky
             world.SetLight(s_light, color, lux);
         }
 
+        // A bomb's flare lights everything warm white, as bright as twenty days at its height, fading.
+        s_flare = MathF.Max(0f, s_flare - (world.Time.DeltaTime / FlareFades));
         if (Players.Camera != 0)
         {
+            float flare = s_flare * s_flare;
             world.SetAmbientLight(Players.Camera, new AmbientLighting(
-                Vector3.Lerp(NightAmbientColor, DayAmbientColor, Daylight),
-                NightAmbient + ((DayAmbient - NightAmbient) * Daylight)));
+                Vector3.Lerp(Vector3.Lerp(NightAmbientColor, DayAmbientColor, Daylight), FlareColor, flare),
+                NightAmbient + ((DayAmbient - NightAmbient) * Daylight) + (FlareAmbient * flare)));
         }
 
         Place(world, ref s_shown.Sun, s_sun, toSun, high > -0.12f);

@@ -12,8 +12,9 @@ namespace AbyssCraft;
 /// Exit. As it starts, the sky, the block atlas and its icons, the hands and the sun, and the
 /// player's settings applied. A world played is streamed round the player, fogged at its edge and
 /// under water, the sea moving and the HUD over it; the cursor is locked to look once the game is
-/// clicked; E opens the inventory, Escape the pause menu, the world held still, and F3 the debug
-/// screen. It is saved every two minutes, as it is left, and as the game ends.
+/// clicked; E opens the inventory, Escape the pause menu, the world held still, F3 the debug screen,
+/// and X switches between Survival and Creative. It is saved every two minutes, as it is left, and as
+/// the game ends.
 /// </summary>
 public sealed class Game : IPlugin
 {
@@ -39,6 +40,9 @@ public sealed class Game : IPlugin
     // What the sky behind the world was last colored; null before it was.
     private static Vector4? s_air;
 
+    // Whether the eye was under water, as the last frame found it.
+    private static bool s_underwater;
+
     /// <summary>The camera's field of view, in degrees from the top of the view to the bottom: the settings'.</summary>
     public static float FieldOfView { get; set; } = 70f;
 
@@ -59,7 +63,7 @@ public sealed class Game : IPlugin
 
         // Built at every Play in the editor, which keeps the statics of the play before: what they hold
         // starts again here, as it does in a game on its own.
-        (s_session, s_menu, s_air, Icons, FieldOfView) = (null, false, null, null, 70f);
+        (s_session, s_menu, s_air, s_underwater, Icons, FieldOfView) = (null, false, null, false, null, 70f);
         Sea.Clear();
         Inventory.Clear();
         Players.Add(schedule);
@@ -76,6 +80,7 @@ public sealed class Game : IPlugin
             Hands.Start(world, atlas);
             Drops.Start(world, atlas);
             Rockets.Start(world, atlas);
+            Nukes.Start(world);
             Sky.Start(world);
             Clouds.Start(world);
             Sounds.Load(world);
@@ -231,8 +236,8 @@ public sealed class Game : IPlugin
                 // A lamp in the hand lights the way as a lamp put there would.
                 (int fire, int cold) = Blocks.LightOf(Hands.Holding);
                 atlas.Held(world, fire / (float)Blocks.Brightest, cold / (float)Blocks.Brightest);
-                bool under = Air(world, streamer);
-                Clouds.Step(world, streamer.Terrain.Seed, Sky.Color, under);
+                s_underwater = Air(world, streamer);
+                Clouds.Step(world, streamer.Terrain.Seed, Sky.Color, s_underwater);
             }
 
             Hands.Step(world, streamer);
@@ -251,14 +256,25 @@ public sealed class Game : IPlugin
                 {
                     (int x, int y, int z) = ((int)MathF.Floor(made.At.X), (int)MathF.Floor(made.At.Y), (int)MathF.Floor(made.At.Z));
                     Bits.Landed(world, made.Block, made.At, made.Speed, streamer.LightAround(x, y, z));
+                    Health.Landed(world, made.Speed);
                 }
             }
 
-            world.Ui.Find<Hud>()?.Step(icons);
+            // X switches the mode, said on the HUD; not while the inventory is open over the world.
+            Hud? hud = world.Ui.Find<Hud>();
+            if (InventoryScreen.Current is null && world.Input.Pressed(Actions.Player.Mode))
+            {
+                Modes.Switch();
+                hud?.Say($"{Modes.Name(Modes.Current)} Mode");
+            }
+
+            Health.Step(world, streamer, s_underwater, world.Time.DeltaTime);
+            hud?.Step(icons, world.Time.UnscaledDeltaTime);
             Sea.Step(streamer, world.Time.DeltaTime);
             Animations.Step(world, atlas, world.Time.DeltaTime);
             Drops.Step(world, streamer, world.Time.DeltaTime);
             Rockets.Step(world, streamer, world.Time.DeltaTime);
+            Nukes.Step(world, streamer, world.Time.DeltaTime);
 
             sinceSaved += world.Time.UnscaledDeltaTime;
             if (sinceSaved >= SaveEvery)

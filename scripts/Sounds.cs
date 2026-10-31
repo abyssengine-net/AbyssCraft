@@ -5,9 +5,10 @@ namespace AbyssCraft;
 
 /// <summary>
 /// The sounds of the world: a block broken, put down and walked on, by what it is made of; water
-/// splashed into; a menu's button clicked. Made by tools/BlockSounds.cs, four of each but glass's
-/// three and water's two, one picked at random and played a little higher or lower each time, so
-/// none is heard twice the same. A block's sounds are where it is, heard out to 16 blocks.
+/// splashed into; a menu's button clicked; the player hurt; a bomb counting down and going off. Made
+/// by tools/BlockSounds.cs, four of each but glass's three, water's two and the player's three, one
+/// picked at random and played a little higher or lower each time, so none is heard twice the same.
+/// A block's sounds are where it is, heard out to 16 blocks.
 /// </summary>
 public static class Sounds
 {
@@ -30,6 +31,9 @@ public static class Sounds
     private static AudioClipId[] s_pickups = [];
     private static AudioClipId[] s_launches = [];
     private static AudioClipId[] s_explosions = [];
+    private static AudioClipId[] s_hurts = [];
+    private static AudioClipId[] s_beeps = [];
+    private static AudioClipId[] s_nukes = [];
     private static AudioClipId s_click;
     private static GameRandom s_random = new(20261030);
     private static World? s_world;
@@ -65,6 +69,9 @@ public static class Sounds
         s_pickups = Load(Addresses.Sounds.Pickup);
         s_launches = Load(Addresses.Sounds.Launch);
         s_explosions = Load(Addresses.Sounds.Explosion1, Addresses.Sounds.Explosion2);
+        s_hurts = Load(Addresses.Sounds.Hurt1, Addresses.Sounds.Hurt2, Addresses.Sounds.Hurt3);
+        s_beeps = Load(Addresses.Sounds.Beep);
+        s_nukes = Load(Addresses.Sounds.Nuke);
         s_click = world.LoadAudioClip(Addresses.Sounds.Click);
         s_random = new GameRandom(20261030);
     }
@@ -91,6 +98,21 @@ public static class Sounds
     /// <summary>A rocket gone off at <paramref name="at"/>: a boom heard far off, a little higher or lower each time.</summary>
     public static void Exploded(World world, Vector3 at) =>
         Play(world, s_explosions, at, volume: 1f, pitch: s_random.Range(0.85f, 1.1f), heard: 96f);
+
+    /// <summary>The player hurt, heard at its head: a blow and a grunt.</summary>
+    public static void Hurt(World world, Vector3 at) =>
+        Play(world, s_hurts, at, volume: 0.8f, pitch: s_random.Range(0.9f, 1.1f), heard: 8f);
+
+    /// <summary>A bomb at <paramref name="at"/> counting down, a beep at <paramref name="pitch"/>.</summary>
+    public static void Beeped(World world, Vector3 at, float pitch) =>
+        Play(world, s_beeps, at, volume: 0.6f, pitch: pitch, heard: 40f);
+
+    /// <summary>A bomb gone off at <paramref name="at"/>: a crack and a roar rolling on, and a boom an octave down, heard across the world.</summary>
+    public static void Nuked(World world, Vector3 at)
+    {
+        Play(world, s_nukes, at, volume: 1f, pitch: s_random.Range(0.95f, 1.05f), heard: 640f);
+        Play(world, s_explosions, at, volume: 1f, pitch: 0.5f, heard: 320f);
+    }
 
     /// <summary>A block put down at (x, y, z).</summary>
     public static void Placed(World world, Block block, int x, int y, int z) =>
@@ -133,7 +155,7 @@ public static class Sounds
     private static Material? MaterialOf(Block block) => block switch
     {
         Block.Stone or Block.Cobblestone or Block.Bedrock or Block.Sandstone or Block.CoalOre or Block.IronOre or Block.GoldOre
-            or Block.Bricks or Block.Ice or Block.Glass or Block.Crystal or Block.Lantern => Material.Stone,
+            or Block.Bricks or Block.Ice or Block.Glass or Block.Crystal or Block.Lantern or Block.Nuke => Material.Stone,
         Block.Log or Block.Planks or Block.Torch or Block.TorchNorth or Block.TorchSouth or Block.TorchEast or Block.TorchWest => Material.Wood,
         Block.Dirt => Material.Dirt,
         Block.Gravel => Material.Gravel,

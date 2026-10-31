@@ -13,9 +13,10 @@ namespace AbyssCraft;
 /// <para>
 /// <b>The blast</b> clears every block within <see cref="Radius"/> of it but bedrock and water, its
 /// last block and a half ragged, one in three of them left; plants left standing on nothing go too.
-/// One cleared block in eight drops its item; the sea floods in where it can. Fire and smoke burst
-/// out, the bits of a dozen of the blocks fly, it is heard far off, and the player and the items
-/// lying near are thrown away from it.
+/// One cleared block in eight drops its item; the sea floods in where it can; a bomb it reaches goes
+/// off a moment after (<see cref="Nukes"/>). Fire and smoke burst out, the bits of a dozen of the
+/// blocks fly, it is heard far off, and the player and the items lying near are thrown away from it,
+/// the player hurt in Survival, up to eight hearts at its middle.
 /// </para>
 /// <para>
 /// A rocket flying is two crossed planes of its own picture, as an item is, turned along its way.
@@ -42,6 +43,7 @@ public static class Rockets
     private const int MostBits = 12;
     private const float PushReach = Radius * 1.5f;
     private const float Push = 16f;
+    private const int MostHurt = 16;
     private const int FireCount = 90;
     private const int SmokeCount = 60;
     private const float SmokeLingers = 1.6f;
@@ -226,6 +228,10 @@ public static class Rockets
                     if (block is not (Block.Air or Block.Water or Block.Bedrock) && streamer.SetBlock(x, y, z, Block.Air))
                     {
                         cleared.Add((x, y, z, block));
+                        if (block == Block.Nuke)
+                        {
+                            Nukes.Reached(x, y, z);
+                        }
                     }
                 }
             }
@@ -277,6 +283,7 @@ public static class Rockets
         }
 
         Drops.Blast(at, PushReach, Push);
+        Health.Blasted(world, at, PushReach, MostHurt);
     }
 
     // One of the blast's emitters, made where it first goes off and moved to each after, `count` of

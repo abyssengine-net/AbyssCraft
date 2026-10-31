@@ -197,6 +197,17 @@
           ]
         },
         {
+          "id": "b7e2d41c9a05f36e",
+          "name": "Mode",
+          "type": "Button",
+          "bindings": [
+            {
+              "id": "4f91c0a2d6e87b13",
+              "key": "X"
+            }
+          ]
+        },
+        {
           "id": "3e61e2a4fa054f47",
           "name": "Hotbar",
           "type": "Vector2",

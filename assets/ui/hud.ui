@@ -30,6 +30,28 @@
       }
     },
     {
+      "id": 61900000000006,
+      "name": "Hurt",
+      "parent": 0,
+      "components": {
+        "Node": {},
+        "UiClasses": {
+          "0": "hurt hidden"
+        }
+      }
+    },
+    {
+      "id": 61900000000007,
+      "name": "Flash",
+      "parent": 0,
+      "components": {
+        "Node": {},
+        "UiClasses": {
+          "0": "flash hidden"
+        }
+      }
+    },
+    {
       "id": 61900000000002,
       "name": "Crosshair",
       "parent": 0,
@@ -47,7 +69,7 @@
     {
       "id": 61900000000003,
       "name": "Across",
-      "parent": 1,
+      "parent": 3,
       "components": {
         "Node": {
           "position_type": "Absolute",
@@ -72,7 +94,7 @@
     {
       "id": 61900000000004,
       "name": "Down",
-      "parent": 1,
+      "parent": 3,
       "components": {
         "Node": {
           "position_type": "Absolute",
@@ -102,6 +124,294 @@
         "Node": {},
         "UiClasses": {
           "0": "hotbar"
+        }
+      }
+    },
+    {
+      "id": 61900000000008,
+      "name": "Status",
+      "parent": 0,
+      "components": {
+        "Node": {},
+        "UiClasses": {
+          "0": "status"
+        }
+      }
+    },
+    {
+      "id": 61900000000009,
+      "name": "Bars",
+      "parent": 7,
+      "components": {
+        "Node": {},
+        "UiClasses": {
+          "0": "bars"
+        }
+      }
+    },
+    {
+      "id": 61900000000010,
+      "name": "Hearts",
+      "parent": 8,
+      "components": {
+        "Node": {},
+        "UiClasses": {
+          "0": "hearts"
+        }
+      }
+    },
+    {
+      "id": 61900000000011,
+      "name": "Heart 1",
+      "parent": 9,
+      "components": {
+        "Node": {},
+        "UiClasses": {
+          "0": "heart"
+        }
+      }
+    },
+    {
+      "id": 61900000000012,
+      "name": "Heart 2",
+      "parent": 9,
+      "components": {
+        "Node": {},
+        "UiClasses": {
+          "0": "heart"
+        }
+      }
+    },
+    {
+      "id": 61900000000013,
+      "name": "Heart 3",
+      "parent": 9,
+      "components": {
+        "Node": {},
+        "UiClasses": {
+          "0": "heart"
+        }
+      }
+    },
+    {
+      "id": 61900000000014,
+      "name": "Heart 4",
+      "parent": 9,
+      "components": {
+        "Node": {},
+        "UiClasses": {
+          "0": "heart"
+        }
+      }
+    },
+    {
+      "id": 61900000000015,
+      "name": "Heart 5",
+      "parent": 9,
+      "components": {
+        "Node": {},
+        "UiClasses": {
+          "0": "heart"
+        }
+      }
+    },
+    {
+      "id": 61900000000016,
+      "name": "Heart 6",
+      "parent": 9,
+      "components": {
+        "Node": {},
+        "UiClasses": {
+          "0": "heart"
+        }
+      }
+    },
+    {
+      "id": 61900000000017,
+      "name": "Heart 7",
+      "parent": 9,
+      "components": {
+        "Node": {},
+        "UiClasses": {
+          "0": "heart"
+        }
+      }
+    },
+    {
+      "id": 61900000000018,
+      "name": "Heart 8",
+      "parent": 9,
+      "components": {
+        "Node": {},
+        "UiClasses": {
+          "0": "heart"
+        }
+      }
+    },
+    {
+      "id": 61900000000019,
+      "name": "Heart 9",
+      "parent": 9,
+      "components": {
+        "Node": {},
+        "UiClasses": {
+          "0": "heart"
+        }
+      }
+    },
+    {
+      "id": 61900000000020,
+      "name": "Heart 10",
+      "parent": 9,
+      "components": {
+        "Node": {},
+        "UiClasses": {
+          "0": "heart"
+        }
+      }
+    },
+    {
+      "id": 61900000000021,
+      "name": "Bubbles",
+      "parent": 8,
+      "components": {
+        "Node": {},
+        "UiClasses": {
+          "0": "bubbles"
+        }
+      }
+    },
+    {
+      "id": 61900000000022,
+      "name": "Bubble 1",
+      "parent": 20,
+      "components": {
+        "Node": {},
+        "UiClasses": {
+          "0": "bubble"
+        }
+      }
+    },
+    {
+      "id": 61900000000023,
+      "name": "Bubble 2",
+      "parent": 20,
+      "components": {
+        "Node": {},
+        "UiClasses": {
+          "0": "bubble"
+        }
+      }
+    },
+    {
+      "id": 61900000000024,
+      "name": "Bubble 3",
+      "parent": 20,
+      "components": {
+        "Node": {},
+        "UiClasses": {
+          "0": "bubble"
+        }
+      }
+    },
+    {
+      "id": 61900000000025,
+      "name": "Bubble 4",
+      "parent": 20,
+      "components": {
+        "Node": {},
+        "UiClasses": {
+          "0": "bubble"
+        }
+      }
+    },
+    {
+      "id": 61900000000026,
+      "name": "Bubble 5",
+      "parent": 20,
+      "components": {
+        "Node": {},
+        "UiClasses": {
+          "0": "bubble"
+        }
+      }
+    },
+    {
+      "id": 61900000000027,
+      "name": "Bubble 6",
+      "parent": 20,
+      "components": {
+        "Node": {},
+        "UiClasses": {
+          "0": "bubble"
+        }
+      }
+    },
+    {
+      "id": 61900000000028,
+      "name": "Bubble 7",
+      "parent": 20,
+      "components": {
+        "Node": {},
+        "UiClasses": {
+          "0": "bubble"
+        }
+      }
+    },
+    {
+      "id": 61900000000029,
+      "name": "Bubble 8",
+      "parent": 20,
+      "components": {
+        "Node": {},
+        "UiClasses": {
+          "0": "bubble"
+        }
+      }
+    },
+    {
+      "id": 61900000000030,
+      "name": "Bubble 9",
+      "parent": 20,
+      "components": {
+        "Node": {},
+        "UiClasses": {
+          "0": "bubble"
+        }
+      }
+    },
+    {
+      "id": 61900000000031,
+      "name": "Bubble 10",
+      "parent": 20,
+      "components": {
+        "Node": {},
+        "UiClasses": {
+          "0": "bubble"
+        }
+      }
+    },
+    {
+      "id": 61900000000032,
+      "name": "Notice Row",
+      "parent": 0,
+      "components": {
+        "Node": {},
+        "UiClasses": {
+          "0": "notice-row hidden"
+        }
+      }
+    },
+    {
+      "id": 61900000000033,
+      "name": "Notice",
+      "parent": 31,
+      "components": {
+        "Text": {
+          "0": ""
+        },
+        "UiClasses": {
+          "0": "notice"
         }
       }
     }
