@@ -36,7 +36,7 @@ fn surface_color(in: VertexOutput) -> vec4<f32> {
 
 #ifndef PREPASS_PIPELINE
 @fragment
-fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> FragmentOutput {
+fn fragment(in: VertexOutput) -> FragmentOutput {
     let color = surface_color(in);
 #ifdef MAY_DISCARD
     if color.a < params.cutoff {
@@ -60,8 +60,11 @@ fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragment
         params.held_light.xy,
     );
     // Whole wherever it is drawn, as Bevy's own surfaces are: the texture's alpha, a far leaf's
-    // mipmap's 0.81, says where it is cut out and not how see-through what is left is.
-    out.color = vec4(lit(in, is_front, color, light, lighting).rgb, 1.0);
+    // mipmap's 0.81, says where it is cut out and not how see-through what is left is. And lit as
+    // it faces from whichever side it is seen, as the genre lights a face: a plant's planes have the
+    // ground's normal, and turned round from behind they were lit as a face looking down, a flower
+    // going dark the moment the eye crossed its plane.
+    out.color = vec4(lit(in, true, color, light, lighting).rgb, 1.0);
     return out;
 }
 #else
