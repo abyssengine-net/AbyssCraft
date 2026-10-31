@@ -44,6 +44,10 @@ the browser with it.
   light theirs cold. A torch drops when the block holding it is broken. One held in the hand lights
   the way as one put down there would, and a broken block's bits, items lying about and rockets are
   lit by the light where they are.
+- **Doors and ladders**: a door stands two blocks tall facing the way you look, its window see-through,
+  and Use swings it open or shut about its hinge, creaking open and thudding shut; you bump into the
+  door itself and walk through the rest of the doorway. A ladder goes on the side of a block; walk
+  into it or hold Jump to climb, crouch to hold on, and let go to slide down unhurt.
 - **Rockets**: held, Use fires one straight ahead, trailing smoke; it goes off at the first thing it
   meets, or after four seconds in the air, clearing the blocks within six and a half of it in fire
   and smoke and throwing back anything near.
@@ -67,10 +71,11 @@ the browser with it.
 | Look | Mouse | Right stick |
 | Jump, swim up, fly up | Space | A |
 | Fly (Creative) | Jump twice quickly | A twice quickly |
+| Climb a ladder | Walk into it, or hold Space; Left Shift holds on | A; right stick press holds on |
 | Crouch, fly down | Left Shift | Right stick press |
 | Sprint (press once) | Left Ctrl | Left stick press |
 | Break a block (hold) | Left mouse button | Right trigger |
-| Place a block, fire a rocket | Right mouse button | Left trigger |
+| Place a block, fire a rocket, open or shut a door | Right mouse button | Left trigger |
 | Pick a hotbar slot | 1 to 9, or the mouse wheel | Left and right bumpers |
 | Pick the block looked at | Middle mouse button | |
 | Inventory, or every block in Creative | E | Y |

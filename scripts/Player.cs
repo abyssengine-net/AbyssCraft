@@ -185,6 +185,11 @@ public static class Players
     // How soon after one press of Jump another starts or stops flying, in seconds: the genre's double tap.
     private const float DoubleTap = 0.3f;
 
+    // On a ladder: how fast it climbs, how fast at most it slides down, and how far a climbing step is.
+    private const float ClimbSpeed = 2.8f;
+    private const float SlideSpeed = 2.4f;
+    private const float ClimbStep = 0.9f;
+
     // How far a step is, walked on the ground: a step's sound each, the genre's pace.
     private const float StepLength = 1.67f;
 
@@ -200,6 +205,7 @@ public static class Players
     private static bool s_exact;
     private static Vector3 s_spawn = new(0.5f, 120f, 0.5f);
     private static float s_walked;
+    private static float s_climbed;
 
     /// <summary>Where the player is put as the world starts, a column of dry land near the middle: where its feet are, and the world made round them, until it is.</summary>
     public static Vector3 Spawn
@@ -420,6 +426,15 @@ public static class Players
                         float speed = (Crouching ? who.CrouchSpeed : sprinting ? who.SprintSpeed : who.WalkSpeed) * (who.Swimming ? who.SwimFactor : 1f);
                         (who.Velocity.X, who.Velocity.Z) = Across(who, new Vector2(wish.X, wish.Z) * speed, step);
                         who.Velocity.Y = who.Swimming ? Swim(who, jump, Crouching, step) : jump && who.OnGround ? who.JumpSpeed : MathF.Max(who.Velocity.Y - (who.Gravity * step), -who.FastestFall);
+
+                        // On a ladder it climbs while Jump is held or it walks into what the ladder is on,
+                        // holds where it is crouching, and else slides down slowly, landing unhurt.
+                        if (OnLadder(streamer, who.Current))
+                        {
+                            who.Velocity.Y = up || (moving && who.Blocked) ? ClimbSpeed
+                                : Crouching ? MathF.Max(who.Velocity.Y, 0f)
+                                : MathF.Max(who.Velocity.Y, -SlideSpeed);
+                        }
                         Sprinting = !who.Swimming && who.SprintSpeed > who.WalkSpeed
                             ? Math.Clamp((new Vector2(who.Velocity.X, who.Velocity.Z).Length() - who.WalkSpeed) / (who.SprintSpeed - who.WalkSpeed), 0f, 1f)
                             : 0f;
@@ -435,6 +450,7 @@ public static class Players
                     }
 
                     Hear(streamer, ref who, wasGround, wasSwimming, falling);
+                    Climbed(streamer, who);
 
                     // Brought down onto the ground, it walks again, as the genre's flight ends.
                     if (Flying && who.OnGround)
@@ -505,11 +521,36 @@ public static class Players
         }
     }
 
+    // A step heard for every climbing step's height gone up or down a ladder off the ground, the
+    // ladder's wood.
+    private static void Climbed(Streamer streamer, in Player who)
+    {
+        if (who.OnGround || Flying || !OnLadder(streamer, who.Current))
+        {
+            return;
+        }
+
+        s_climbed += MathF.Abs(who.Current.Y - who.Previous.Y);
+        if (s_climbed >= ClimbStep)
+        {
+            s_climbed -= ClimbStep;
+            BodySounds.Enqueue(new BodySound(BodySoundKind.Step, Block.Ladder, who.Current, 0.8f));
+        }
+    }
+
+    // Whether the body at `feet` is on a ladder: one in the cell its feet are in, or the one above.
+    private static bool OnLadder(Streamer streamer, Vector3 feet)
+    {
+        (int x, int z) = ((int)MathF.Floor(feet.X), (int)MathF.Floor(feet.Z));
+        return Blocks.Of(streamer.BlockAt(x, (int)MathF.Floor(feet.Y + 0.1f), z)).Shape == BlockShape.Ladder
+            || Blocks.Of(streamer.BlockAt(x, (int)MathF.Floor(feet.Y + 1f), z)).Shape == BlockShape.Ladder;
+    }
+
     // Everything a play left here, as a game on its own starts: the editor plays a game again with
     // what its last play left in its statics.
     private static void Reset()
     {
-        s_walked = 0f;
+        (s_walked, s_climbed) = (0f, 0f);
         BodySounds.Clear();
         (s_jump, s_toggleFlying, s_sinceJump, Flying, Swimming, s_sprint, s_sprintPressed, s_wasMoving, s_push) = (false, false, float.MaxValue, false, false, false, false, false, Vector3.Zero);
         Spawn = new Vector3(0.5f, 120f, 0.5f);
@@ -704,17 +745,16 @@ public static class Players
             {
                 for (int z = (int)MathF.Floor(from.Z); z <= (int)MathF.Floor(to.Z - Skin); z++)
                 {
-                    if (!Blocks.Of(streamer.BlockAt(x, y, z)).Solid)
+                    if (!Stops(streamer, x, y, z, out Vector3 least, out Vector3 most))
                     {
                         continue;
                     }
 
-                    // A block beside the body across the other two axes, not only touching it, stops it.
-                    Vector3 block = new(x, y, z);
+                    // A box beside the body across the other two axes, not only touching it, stops it.
                     bool beside = true;
                     for (int other = 0; other < 3; other++)
                     {
-                        beside &= other == axis || (block[other] + 1f > low[other] + Skin && block[other] < high[other] - Skin);
+                        beside &= other == axis || (most[other] > low[other] + Skin && least[other] < high[other] - Skin);
                     }
 
                     if (!beside)
@@ -722,13 +762,13 @@ public static class Players
                         continue;
                     }
 
-                    if (wanted > 0f && block[axis] >= high[axis] - Skin)
+                    if (wanted > 0f && least[axis] >= high[axis] - Skin)
                     {
-                        allowed = MathF.Min(allowed, block[axis] - high[axis] - Skin);
+                        allowed = MathF.Min(allowed, least[axis] - high[axis] - Skin);
                     }
-                    else if (wanted < 0f && block[axis] + 1f <= low[axis] + Skin)
+                    else if (wanted < 0f && most[axis] <= low[axis] + Skin)
                     {
-                        allowed = MathF.Max(allowed, block[axis] + 1f - low[axis] + Skin);
+                        allowed = MathF.Max(allowed, most[axis] - low[axis] + Skin);
                     }
                 }
             }
@@ -736,5 +776,26 @@ public static class Players
 
         // Already against the face, it does not go back the other way.
         return wanted > 0f ? MathF.Max(allowed, 0f) : MathF.Min(allowed, 0f);
+    }
+
+    // The box the block at (x, y, z) stops the body with, from its least corner to its greatest: the
+    // whole cell for a solid block, and a door's panel where it is (Doors); false for anything else.
+    private static bool Stops(Streamer streamer, int x, int y, int z, out Vector3 least, out Vector3 most)
+    {
+        BlockKind kind = Blocks.Of(streamer.BlockAt(x, y, z));
+        if (kind.Solid)
+        {
+            (least, most) = (new Vector3(x, y, z), new Vector3(x + 1f, y + 1f, z + 1f));
+            return true;
+        }
+
+        if (kind.Shape == BlockShape.Door && Doors.BoxAt(x, y, z) is Doors.Box box)
+        {
+            (least, most) = (box.Min, box.Max);
+            return true;
+        }
+
+        (least, most) = (default, default);
+        return false;
     }
 }

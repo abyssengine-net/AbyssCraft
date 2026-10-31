@@ -81,6 +81,7 @@ public sealed class Game : IPlugin
             Drops.Start(world, atlas);
             Rockets.Start(world, atlas);
             Nukes.Start(world);
+            Doors.Start(world, atlas);
             Sky.Start(world);
             Clouds.Start(world);
             Sounds.Load(world);
@@ -275,6 +276,7 @@ public sealed class Game : IPlugin
             Drops.Step(world, streamer, world.Time.DeltaTime);
             Rockets.Step(world, streamer, world.Time.DeltaTime);
             Nukes.Step(world, streamer, world.Time.DeltaTime);
+            Doors.Step(world, streamer, world.Time.DeltaTime);
 
             sinceSaved += world.Time.UnscaledDeltaTime;
             if (sinceSaved >= SaveEvery)

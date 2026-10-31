@@ -61,6 +61,24 @@ public enum Block : ushort
 
     /// <summary>A nuclear bomb: armed as it is put down, it counts ten seconds down and goes off (<see cref="Nukes"/>).</summary>
     Nuke,
+
+    /// <summary>A door's lower half, which way it faces and whether it is open kept beside the blocks (<see cref="Doors"/>); and the door carried.</summary>
+    Door,
+
+    /// <summary>A door's upper half, on its lower.</summary>
+    DoorTop,
+
+    /// <summary>A ladder on the side of the block south of it, facing north (toward -Z); and the ladder carried, whichever way it was put.</summary>
+    Ladder,
+
+    /// <summary>A ladder on the side of the block north of it, facing south (toward +Z).</summary>
+    LadderSouth,
+
+    /// <summary>A ladder on the side of the block west of it, facing east (toward +X).</summary>
+    LadderEast,
+
+    /// <summary>A ladder on the side of the block east of it, facing west (toward -X).</summary>
+    LadderWest,
 }
 
 /// <summary>How a block is drawn: nothing, a cube, two crossed planes, as a plant is, or a torch's stick; or not at all, an item that is never placed.</summary>
@@ -75,6 +93,12 @@ public enum BlockShape : byte
 
     /// <summary>An item, never in the world: flat in the inventory, two crossed planes as it lies or flies.</summary>
     Item,
+
+    /// <summary>A door's half: drawn not with the blocks but as a panel of its own that swings (<see cref="Doors"/>); flat in the inventory.</summary>
+    Door,
+
+    /// <summary>A ladder: one plane against the wall behind it (<see cref="Blocks.LeanOf"/>), climbed; flat in the inventory.</summary>
+    Ladder,
 }
 
 /// <summary>Which of the four terrain materials draws a block.</summary>
@@ -155,14 +179,30 @@ public static class Blocks
     /// <summary>Whether a block's faces glow of themselves, as bright as their texture whatever lights them: every block that gives light.</summary>
     public static bool Glows(Block block) => Shining[(int)block];
 
-    /// <summary>Which way a torch leans out from its wall, as a step across (x, z); none for one standing up, or anything else.</summary>
+    /// <summary>
+    /// Which way a torch leans out from its wall, or a ladder faces out from it, as a step across
+    /// (x, z); none for a torch standing up, or anything else.
+    /// </summary>
     public static (int X, int Z) LeanOf(Block block) => block switch
     {
-        Block.TorchNorth => (0, -1),
-        Block.TorchSouth => (0, 1),
-        Block.TorchEast => (1, 0),
-        Block.TorchWest => (-1, 0),
+        Block.TorchNorth or Block.Ladder => (0, -1),
+        Block.TorchSouth or Block.LadderSouth => (0, 1),
+        Block.TorchEast or Block.LadderEast => (1, 0),
+        Block.TorchWest or Block.LadderWest => (-1, 0),
         _ => (0, 0),
+    };
+
+    /// <summary>
+    /// The ladder facing out from a wall along the step (<paramref name="x"/>, <paramref name="z"/>)
+    /// across: what a ladder put against a block's side becomes; none for its top or bottom.
+    /// </summary>
+    public static Block? LadderFacing(int x, int z) => (x, z) switch
+    {
+        (0, -1) => Block.Ladder,
+        (0, 1) => Block.LadderSouth,
+        (1, 0) => Block.LadderEast,
+        (-1, 0) => Block.LadderWest,
+        _ => null,
     };
 
     /// <summary>
@@ -179,41 +219,50 @@ public static class Blocks
     };
 
     /// <summary>
-    /// Where the block a block rests on is, as a step from it: a plant's, a crystal's and a standing
-    /// torch's under it, a torch on a wall's the wall behind it; none for a block that stands by
-    /// itself. Taken away, what it held goes with it.
+    /// Where the block a block rests on is, as a step from it: a plant's, a crystal's, a standing
+    /// torch's and a door's under it — its upper half's its lower — a torch's or a ladder's on a wall
+    /// the wall behind it; none for a block that stands by itself. Taken away, what it held goes with
+    /// it.
     /// </summary>
     public static (int X, int Y, int Z)? HolderOf(Block block)
     {
         BlockKind kind = Of(block);
-        if (kind.Shape == BlockShape.Torch)
+        if (kind.Shape is BlockShape.Torch or BlockShape.Ladder)
         {
             (int x, int z) = LeanOf(block);
             return (-x, x == 0 && z == 0 ? -1 : 0, -z);
         }
 
-        return kind.Shape == BlockShape.Cross ? (0, -1, 0) : null;
+        return kind.Shape is BlockShape.Cross or BlockShape.Door ? (0, -1, 0) : null;
     }
 
     private static readonly bool[] Shining = [.. Enum.GetValues<Block>().Select(block => LightOf(block) != (0, 0))];
 
     /// <summary>
-    /// What breaking a block gives, as the genre has it: grass its dirt, stone its cobbles, leaves,
-    /// tall grass, glass and ice nothing; and what nothing breaks, air, water and bedrock, nothing.
+    /// What breaking a block gives, as the genre has it: grass its dirt, stone its cobbles, a torch or
+    /// a ladder on a wall the one carried, a door's lower half the door and its upper nothing, as the
+    /// two are one door; leaves, tall grass, glass and ice nothing; and what nothing breaks, air, water
+    /// and bedrock, nothing.
     /// </summary>
     public static Block DropOf(Block block) => block switch
     {
         Block.Grass or Block.SnowGrass => Block.Dirt,
         Block.TorchNorth or Block.TorchSouth or Block.TorchEast or Block.TorchWest => Block.Torch,
+        Block.LadderSouth or Block.LadderEast or Block.LadderWest => Block.Ladder,
         Block.Stone => Block.Cobblestone,
-        Block.Air or Block.Water or Block.Bedrock or Block.Leaves or Block.TallGrass or Block.Glass or Block.Ice => Block.Air,
+        Block.Air or Block.Water or Block.Bedrock or Block.Leaves or Block.TallGrass or Block.Glass or Block.Ice or Block.DoorTop => Block.Air,
         _ => block,
     };
 
-    /// <summary>What a block is carried as, picked with the middle button: a torch on a wall the torch, and air and water nothing.</summary>
+    /// <summary>
+    /// What a block is carried as, picked with the middle button: a torch or a ladder on a wall the one
+    /// carried, a door's upper half the door, and air and water nothing. Every block carried is its own.
+    /// </summary>
     public static Block ItemOf(Block block) => block switch
     {
         Block.TorchNorth or Block.TorchSouth or Block.TorchEast or Block.TorchWest => Block.Torch,
+        Block.LadderSouth or Block.LadderEast or Block.LadderWest => Block.Ladder,
+        Block.DoorTop => Block.Door,
         Block.Water => Block.Air,
         _ => block,
     };
@@ -229,6 +278,8 @@ public static class Blocks
         Block.Torch or Block.TorchNorth or Block.TorchSouth or Block.TorchEast or Block.TorchWest => 0f,
         Block.Crystal => 0.45f,
         Block.Lantern or Block.Nuke => 0.8f,
+        Block.Ladder or Block.LadderSouth or Block.LadderEast or Block.LadderWest => 0.4f,
+        Block.Door or Block.DoorTop => 1.2f,
         Block.Leaves => 0.3f,
         Block.Snow => 0.35f,
         Block.Cactus => 0.4f,
@@ -261,6 +312,10 @@ public static class Blocks
             new(id, name, texture, texture, texture, BlockShape.Cross, BlockLayer.Cutout, Solid: false, Opaque: false);
         BlockKind Torch(Block id) =>
             new(id, "Torch", Addresses.Blocks.Torch, Addresses.Blocks.Torch, Addresses.Blocks.Torch, BlockShape.Torch, BlockLayer.Cutout, Solid: false, Opaque: false);
+        BlockKind Door(Block id) =>
+            new(id, "Door", Addresses.Blocks.DoorTop, Addresses.Blocks.Door, Addresses.Blocks.DoorBottom, BlockShape.Door, BlockLayer.Cutout, Solid: false, Opaque: false);
+        BlockKind Ladder(Block id) =>
+            new(id, "Ladder", Addresses.Blocks.Ladder, Addresses.Blocks.Ladder, Addresses.Blocks.Ladder, BlockShape.Ladder, BlockLayer.Cutout, Solid: false, Opaque: false);
 
         BlockKind[] table =
         [
@@ -298,6 +353,12 @@ public static class Blocks
             Cube(Block.Lantern, "Lantern", Addresses.Blocks.Lantern),
             Plant(Block.Crystal, "Crystal", Addresses.Blocks.Crystal),
             Sided(Block.Nuke, "Nuclear Bomb", Addresses.Blocks.NukeTop, Addresses.Blocks.NukeSide, Addresses.Blocks.NukeTop),
+            Door(Block.Door),
+            Door(Block.DoorTop),
+            Ladder(Block.Ladder),
+            Ladder(Block.LadderSouth),
+            Ladder(Block.LadderEast),
+            Ladder(Block.LadderWest),
         ];
 
         for (int i = 0; i < table.Length; i++)

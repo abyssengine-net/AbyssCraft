@@ -150,6 +150,12 @@ public static class Hands
             Pick(streamer.BlockAt(target.X, target.Y, target.Z));
         }
 
+        // Use on a door opens or shuts it, once a press, and puts nothing against it (Place).
+        if (Players.Looking && input.Pressed(Actions.Player.Use) && Doors.Toggle(world, streamer, target.X, target.Y, target.Z))
+        {
+            s_placeWait = PlaceEvery;
+        }
+
         // A block broken or placed waits its time before the next; one that could not be, as a block
         // placed under the player while it is still in the way, waits for nothing.
         if (s_breaking)
@@ -249,15 +255,21 @@ public static class Hands
         }
     }
 
-    // Bedrock stays but in Creative; a plant or a torch standing on what is broken, or a torch on its
-    // side, goes with it, having nothing to hold it; and in Survival what each gives drops where it
-    // was, to be picked up. It is heard, and flies apart in bits shaded as deep under the sky as it was.
+    // Bedrock stays but in Creative; a plant, a torch or a door standing on what is broken, or a torch
+    // or a ladder on its side, goes with it, having nothing to hold it; and in Survival what each gives
+    // drops where it was, to be picked up. A door's upper half is broken as its lower is, the door
+    // whole. It is heard, and flies apart in bits shaded as deep under the sky as it was.
     private static bool Break(World world, Streamer streamer, Target at)
     {
         Block broken = streamer.BlockAt(at.X, at.Y, at.Z);
         if (broken == Block.Bedrock && !Modes.Creative)
         {
             return false;
+        }
+
+        if (broken == Block.DoorTop && streamer.BlockAt(at.X, at.Y - 1, at.Z) == Block.Door)
+        {
+            (at, broken) = (at with { Y = at.Y - 1 }, Block.Door);
         }
 
         streamer.SetBlock(at.X, at.Y, at.Z, Block.Air);
@@ -291,28 +303,58 @@ public static class Hands
 
     // The block held, against the side looked at, into air, water or a plant, and never into the
     // player; one fewer held for it but in Creative, and heard. An item, which is no block, is never
-    // placed. A torch stands on a block's top or leans out from its side, on a block that is solid and
-    // whole, and never under one or in water. A bomb put down is armed.
+    // placed, and nothing is against a door. A torch stands on a block's top or leans out from its
+    // side, and a ladder goes on its side, on a block that is solid and whole, and never under one or in
+    // water. A door stands two blocks tall on solid ground, facing the way the player looks. A bomb put
+    // down is armed.
     private static bool Place(World world, Streamer streamer, Target at)
     {
-        if (Holding == Block.Air || Blocks.Of(Holding).Shape == BlockShape.Item)
+        BlockKind on = Blocks.Of(streamer.BlockAt(at.X, at.Y, at.Z));
+        if (Holding == Block.Air || Blocks.Of(Holding).Shape == BlockShape.Item || on.Shape == BlockShape.Door)
         {
             return false;
         }
 
         (int x, int y, int z) = (at.X + at.Nx, at.Y + at.Ny, at.Z + at.Nz);
         BlockKind there = Blocks.Of(streamer.BlockAt(x, y, z));
-        bool room = there.Id is Block.Air or Block.Water || there.Shape == BlockShape.Cross;
+        bool room = Room(there);
         Block placed = Holding;
         if (Blocks.Of(Holding).Shape == BlockShape.Torch)
         {
-            BlockKind on = Blocks.Of(streamer.BlockAt(at.X, at.Y, at.Z));
             if (at.Ny < 0 || there.Id == Block.Water || !on.Solid || !on.Opaque)
             {
                 return false;
             }
 
             placed = Blocks.TorchLeaning(at.Nx, at.Nz);
+        }
+
+        if (Holding == Block.Ladder)
+        {
+            if (at.Ny != 0 || there.Id == Block.Water || !on.Solid || !on.Opaque || Blocks.LadderFacing(at.Nx, at.Nz) is not Block ladder)
+            {
+                return false;
+            }
+
+            placed = ladder;
+        }
+
+        if (Holding == Block.Door)
+        {
+            if (!room || !Room(Blocks.Of(streamer.BlockAt(x, y + 1, z))) || !Blocks.Of(streamer.BlockAt(x, y - 1, z)).Solid
+                || Players.Overlaps(x, y, z) || Players.Overlaps(x, y + 1, z)
+                || !Doors.Place(streamer, x, y, z, Facing()))
+            {
+                return false;
+            }
+
+            Sounds.Placed(world, Block.Door, x, y, z);
+            if (!Modes.Creative)
+            {
+                Inventory.TakeHeld();
+            }
+
+            return true;
         }
 
         if (!room || (Blocks.Of(placed).Solid && Players.Overlaps(x, y, z)) || !streamer.SetBlock(x, y, z, placed))
@@ -332,6 +374,17 @@ public static class Hands
         }
 
         return true;
+    }
+
+    // Whether a block can be put where `there` is: air, water or a plant, which it takes the place of.
+    private static bool Room(BlockKind there) => there.Id is Block.Air or Block.Water || there.Shape == BlockShape.Cross;
+
+    // Which way the player looks, along whichever of the four ways round is nearest: the way a door put
+    // down faces.
+    private static (int X, int Z) Facing()
+    {
+        Vector3 facing = Players.Facing;
+        return MathF.Abs(facing.X) > MathF.Abs(facing.Z) ? (MathF.Sign(facing.X), 0) : (0, facing.Z < 0f ? -1 : 1);
     }
 
     // The digits pick a block, the wheel steps through them.
@@ -370,8 +423,10 @@ public static class Hands
         float travelled = 0f;
         while (travelled <= reach)
         {
+            // A door is met only where its panel is, so what is past an open one can be reached through it.
             BlockKind kind = Blocks.Of(streamer.BlockAt(x, y, z));
-            if (kind.Shape != BlockShape.None && kind.Id != Block.Water)
+            if (kind.Shape != BlockShape.None && kind.Id != Block.Water
+                && !(kind.Shape == BlockShape.Door && Doors.BoxAt(x, y, z) is Doors.Box panel && !Meets(from, way, reach, panel)))
             {
                 return new Target(x, y, z, nx, ny, nz);
             }
@@ -391,6 +446,30 @@ public static class Hands
         }
 
         return null;
+    }
+
+    // Whether a ray from `from` along `way` meets `box` within `reach`: where it is inside the box
+    // along all three axes at once.
+    private static bool Meets(Vector3 from, Vector3 way, float reach, Doors.Box box)
+    {
+        float enter = 0f, leave = reach;
+        for (int axis = 0; axis < 3; axis++)
+        {
+            if (MathF.Abs(way[axis]) < 1e-6f)
+            {
+                if (from[axis] < box.Min[axis] || from[axis] > box.Max[axis])
+                {
+                    return false;
+                }
+
+                continue;
+            }
+
+            float a = (box.Min[axis] - from[axis]) / way[axis], b = (box.Max[axis] - from[axis]) / way[axis];
+            (enter, leave) = (MathF.Max(enter, MathF.Min(a, b)), MathF.Min(leave, MathF.Max(a, b)));
+        }
+
+        return enter <= leave;
     }
 
     // Along one axis: which way the ray steps, how far it goes to the first line of the grid, and how

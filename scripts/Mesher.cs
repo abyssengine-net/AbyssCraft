@@ -511,7 +511,7 @@ public static class Mesher
         Span<float> shades = stackalloc float[4];
         shades.Fill(1f);
         float half = size / 2f;
-        if (kind.Shape is BlockShape.Cross or BlockShape.Item or BlockShape.Torch)
+        if (kind.Shape is BlockShape.Cross or BlockShape.Item or BlockShape.Torch or BlockShape.Door or BlockShape.Ladder)
         {
             Texture(atlas.Rect(kind.Side), uvs);
             ReadOnlySpan<float> first = [-half, -half, -half, half, -half, half, half, half, half, -half, half, -half];
@@ -577,8 +577,9 @@ public static class Mesher
                         continue;
                     }
 
+                    // An item is never placed, and a door is drawn as a panel of its own (Doors).
                     BlockKind kind = Blocks.Of(block);
-                    if (kind.Shape == BlockShape.Item)
+                    if (kind.Shape is BlockShape.Item or BlockShape.Door)
                     {
                         continue;
                     }
@@ -595,6 +596,13 @@ public static class Mesher
                     if (kind.Shape == BlockShape.Torch)
                     {
                         Torch(into, atlas.Rect(kind.Side), x, localY, z, Blocks.LeanOf(block), corners, uvs, colors);
+                        continue;
+                    }
+
+                    if (kind.Shape == BlockShape.Ladder)
+                    {
+                        uint lit = MeshBuilder.Lit(light.At(x, y, z), light.FireAt(x, y, z), light.ColdAt(x, y, z), 1f);
+                        Ladder(into, atlas.Rect(kind.Side), x, localY, z, Blocks.LeanOf(block), lit, corners, uvs, colors);
                         continue;
                     }
 
@@ -850,6 +858,25 @@ public static class Mesher
         into.Quad(corners, 0f, 1f, 0f, uvs, shades);
         second.CopyTo(corners);
         into.Quad(corners, 0f, 1f, 0f, uvs, shades);
+    }
+
+    // A ladder: one plane a texel out from the wall behind it, facing out along `facing`, the right way up and
+    // round from in front, as lit as its cell is; seen from behind too, as its layer is.
+    private static void Ladder(MeshBuilder into, TileRect rect, int x, int y, int z, (int X, int Z) facing, uint lit, Span<float> corners, Span<float> uvs, Span<uint> shades)
+    {
+        const float Off = 1f / 16f;
+        Texture(rect, uvs);
+        shades.Fill(lit);
+        (float x0, float x1, float y0, float y1, float z0, float z1) = (x, x + 1f, y, y + 1f, z, z + 1f);
+        ReadOnlySpan<float> quad = facing switch
+        {
+            (0, -1) => [x1, y0, z1 - Off, x0, y0, z1 - Off, x0, y1, z1 - Off, x1, y1, z1 - Off],
+            (0, 1) => [x0, y0, z0 + Off, x1, y0, z0 + Off, x1, y1, z0 + Off, x0, y1, z0 + Off],
+            (1, 0) => [x0 + Off, y0, z1, x0 + Off, y0, z0, x0 + Off, y1, z0, x0 + Off, y1, z1],
+            _ => [x1 - Off, y0, z0, x1 - Off, y0, z1, x1 - Off, y1, z1, x1 - Off, y1, z0],
+        };
+        quad.CopyTo(corners);
+        into.Quad(corners, facing.X, 0f, facing.Z, uvs, shades);
     }
 
     // A torch: a stick two texels square and ten tall, out of columns 7 and 8 of its texture with the

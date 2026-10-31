@@ -188,7 +188,7 @@ public static class Health
             }
 
             BlockKind ground = Blocks.Of(streamer.BlockAt(x, top, z));
-            if (ground.Id is Block.Water or Block.Leaves or Block.Log or Block.Cactus or Block.Nuke)
+            if (ground.Id is Block.Water or Block.Leaves or Block.Log or Block.Cactus or Block.Nuke or Block.DoorTop)
             {
                 continue;
             }

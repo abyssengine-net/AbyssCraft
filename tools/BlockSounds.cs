@@ -8,7 +8,8 @@
 // quiet one of the same make. Stone crunches, dry and gritty; wood knocks and rings low; dirt thumps and
 // crumbles; gravel crunches in sharp grains; grass rustles high; sand hisses softly; snow squeaks.
 // Glass shatters into tinkles, water splashes and bubbles, a menu button clicks, something picked
-// up pops, the player grunts as it is hurt, and a bomb beeps as it counts down and roars as it goes.
+// up pops, the player grunts as it is hurt, a bomb beeps as it counts down and roars as it goes, and a
+// door creaks open and thuds shut.
 
 const int Rate = 44100;
 
@@ -53,6 +54,8 @@ sounds.Add(("hurt2", Hurt));
 sounds.Add(("hurt3", Hurt));
 sounds.Add(("beep", Beep));
 sounds.Add(("nuke", Nuke));
+sounds.Add(("door_open", DoorOpen));
+sounds.Add(("door_close", DoorClose));
 
 int written = 0;
 for (int i = 0; i < sounds.Count; i++)
@@ -266,6 +269,32 @@ static float[] Nuke(Random random)
     Noise(into, random, 0, 0.01, 2.0, 1.0, Biquad.LowPass(220, 0.7));
     Noise(into, random, 0, 0.003, 0.35, 0.6, Biquad.LowPass(1200, 0.7));
     Grains(into, random, 160, 0.2, 5.0, 0.004, 0.03, 0.05, 0.3, () => Biquad.LowPass(400 * Vary(random, 0.4), 0.8));
+    return into;
+}
+
+// A door opening: the latch knocking, then its hinge creaking, a stutter of short rising squeaks.
+static float[] DoorOpen(Random random)
+{
+    float[] into = Buffer(0.45);
+    Click(into, random, 0, 0.5, Biquad.LowPass(3000, 0.7));
+    Ring(into, random, 0, 210 * Vary(random, 0.05), [1, 2.31, 3.92], [0.4, 0.25, 0.12], [0.05, 0.03, 0.02], 0.8);
+    for (int squeak = 0; squeak < 14; squeak++)
+    {
+        double from = 300 + (squeak * 14 * Vary(random, 0.1));
+        Chirp(into, 0.06 + (squeak * 0.024), from, from * 1.08, 0.02, 0.012, 0.22 * Vary(random, 0.3));
+    }
+
+    return into;
+}
+
+// A door shutting: a low wooden thud ringing in its boards, and the latch's click.
+static float[] DoorClose(Random random)
+{
+    float[] into = Buffer(0.35);
+    Thump(into, random, 95 * Vary(random, 0.05), 0.06, 1.0);
+    Ring(into, random, 0, 170 * Vary(random, 0.05), [1, 2.31, 3.92, 6.2], [0.5, 0.35, 0.2, 0.1], [0.08, 0.05, 0.03, 0.02], 0.9);
+    Noise(into, random, 0, 0.002, 0.03, 0.4, Biquad.LowPass(1500, 0.7));
+    Click(into, random, 0.07, 0.35, Biquad.HighPass(2500, 0.7));
     return into;
 }
 

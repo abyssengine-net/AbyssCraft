@@ -20,9 +20,12 @@ public sealed record DropState(Block Block, int Count, Vector3 At, float Age);
 /// <summary>A bomb armed in a world (<see cref="Nukes"/>): where, and how many seconds it has left.</summary>
 public sealed record ArmedState(int X, int Y, int Z, float Left);
 
+/// <summary>A door in a world (<see cref="Doors"/>): its lower half's cell, the way it faces, and whether it is open.</summary>
+public sealed record DoorState(int X, int Y, int Z, int FacingX, int FacingZ, bool Open);
+
 /// <summary>
 /// A world kept in the player's data folder, under <c>worlds/</c>, a folder each: <c>world.json</c>
-/// with its name, seed, times, mode, the player, the items lying about and the bombs armed, and
+/// with its name, seed, times, mode, the player, the items lying about, the bombs armed and the doors, and
 /// <c>chunks/</c> with each column changed since it was made, compressed. A column never changed is
 /// not kept, as the seed makes it again the same.
 /// </summary>
@@ -62,7 +65,7 @@ public sealed class WorldSave
         {
             try
             {
-                found.Add(ReadInfo(each, out _, out _, out _));
+                found.Add(ReadInfo(each, out _, out _, out _, out _));
             }
             catch (Exception unread) when (unread is IOException or JsonException or InvalidDataException or KeyNotFoundException or FormatException)
             {
@@ -93,12 +96,12 @@ public sealed class WorldSave
         return save;
     }
 
-    /// <summary>Opens a world listed, with where the player was in it, none for a world never played, the items lying in it and the bombs armed.</summary>
+    /// <summary>Opens a world listed, with where the player was in it, none for a world never played, the items lying in it, the bombs armed and the doors.</summary>
     /// <exception cref="IOException">It cannot be read.</exception>
-    public static WorldSave Open(World world, WorldInfo info, out PlayerState? player, out IReadOnlyList<DropState> drops, out IReadOnlyList<ArmedState> armed)
+    public static WorldSave Open(World world, WorldInfo info, out PlayerState? player, out IReadOnlyList<DropState> drops, out IReadOnlyList<ArmedState> armed, out IReadOnlyList<DoorState> doors)
     {
         string root = Path.Combine(Worlds(world) ?? throw new IOException("the game keeps no data"), info.Folder);
-        WorldInfo read = ReadInfo(root, out player, out drops, out armed);
+        WorldInfo read = ReadInfo(root, out player, out drops, out armed, out doors);
         Directory.CreateDirectory(Path.Combine(root, ChunksFolder));
         return new WorldSave(root, read);
     }
@@ -152,9 +155,9 @@ public sealed class WorldSave
 
     /// <summary>
     /// Saves what the world is, its time of day, its mode (as it was, where none is given), where the
-    /// player is in it, the items lying in it and the bombs armed, played now.
+    /// player is in it, the items lying in it, the bombs armed and the doors, played now.
     /// </summary>
-    public void Write(PlayerState? player, float time, IReadOnlyList<DropState>? drops = null, Mode? mode = null, IReadOnlyList<ArmedState>? armed = null)
+    public void Write(PlayerState? player, float time, IReadOnlyList<DropState>? drops = null, Mode? mode = null, IReadOnlyList<ArmedState>? armed = null, IReadOnlyList<DoorState>? doors = null)
     {
         Info = Info with { Played = DateTime.UtcNow, Time = time, Mode = mode ?? Info.Mode };
         using var text = new MemoryStream();
@@ -229,6 +232,25 @@ public sealed class WorldSave
                 json.WriteEndArray();
             }
 
+            // Each door as [x, y, z, facing x, facing z, 1 open or 0 shut].
+            if (doors is { Count: > 0 })
+            {
+                json.WriteStartArray("doors");
+                foreach (DoorState door in doors)
+                {
+                    json.WriteStartArray();
+                    json.WriteNumberValue(door.X);
+                    json.WriteNumberValue(door.Y);
+                    json.WriteNumberValue(door.Z);
+                    json.WriteNumberValue(door.FacingX);
+                    json.WriteNumberValue(door.FacingZ);
+                    json.WriteNumberValue(door.Open ? 1 : 0);
+                    json.WriteEndArray();
+                }
+
+                json.WriteEndArray();
+            }
+
             json.WriteEndObject();
         }
 
@@ -240,7 +262,7 @@ public sealed class WorldSave
     private static string? Worlds(World world) => world.Preferences.Folder is string folder ? Path.Combine(folder, WorldsFolder) : null;
 
     // A world played before there were modes is Survival.
-    private static WorldInfo ReadInfo(string root, out PlayerState? player, out IReadOnlyList<DropState> drops, out IReadOnlyList<ArmedState> armed)
+    private static WorldInfo ReadInfo(string root, out PlayerState? player, out IReadOnlyList<DropState> drops, out IReadOnlyList<ArmedState> armed, out IReadOnlyList<DoorState> doors)
     {
         using JsonDocument document = JsonDocument.Parse(File.ReadAllBytes(Path.Combine(root, WorldFile)));
         JsonElement json = document.RootElement;
@@ -267,6 +289,23 @@ public sealed class WorldSave
         }
 
         armed = bombs;
+
+        var kept = new List<DoorState>();
+        if (json.TryGetProperty("doors", out JsonElement hung) && hung.ValueKind == JsonValueKind.Array)
+        {
+            foreach (JsonElement door in hung.EnumerateArray())
+            {
+                if (door.ValueKind == JsonValueKind.Array && door.GetArrayLength() >= 6
+                    && door[0].TryGetInt32(out int x) && door[1].TryGetInt32(out int y) && door[2].TryGetInt32(out int z)
+                    && door[3].TryGetInt32(out int fx) && door[4].TryGetInt32(out int fz) && Math.Abs(fx) + Math.Abs(fz) == 1
+                    && door[5].TryGetInt32(out int open))
+                {
+                    kept.Add(new DoorState(x, y, z, fx, fz, open != 0));
+                }
+            }
+        }
+
+        doors = kept;
 
         var lying = new List<DropState>();
         if (json.TryGetProperty("drops", out JsonElement items) && items.ValueKind == JsonValueKind.Array)

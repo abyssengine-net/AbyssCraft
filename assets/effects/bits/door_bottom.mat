@@ -1,0 +1,16 @@
+{
+  "abyssMaterial": 2,
+  "ids": {
+    "blocks": "807611ba6e4041beb00586f59af32605",
+    "shader": "15d6fcd4dbda4f5aa4e366fb9795be58"
+  },
+  "shader": "shaders/terrain.wgsl",
+  "textures": {
+    "blocks": "blocks/door_bottom.png"
+  },
+  "values": {
+    "alpha_mode": "mask",
+    "reflectance": 0.15,
+    "roughness": 1
+  }
+}

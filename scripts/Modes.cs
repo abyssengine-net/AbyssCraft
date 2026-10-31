@@ -27,14 +27,14 @@ public static class Modes
 
     /// <summary>
     /// Every block and item Creative's screen offers, in the order it shows them: what is built with,
-    /// then what grows, the ores and crystals, the lights, bedrock, and what goes off.
+    /// a door and a ladder, then what grows, the ores and crystals, the lights, bedrock, and what goes off.
     /// </summary>
     public static IReadOnlyList<Block> Items { get; } =
     [
         Block.Stone, Block.Cobblestone, Block.Bricks, Block.Planks, Block.Log, Block.Glass, Block.Sandstone, Block.Sand, Block.Gravel,
-        Block.Dirt, Block.Grass, Block.SnowGrass, Block.Snow, Block.Ice, Block.Leaves, Block.Cactus, Block.TallGrass, Block.FlowerRed,
-        Block.FlowerYellow, Block.CoalOre, Block.IronOre, Block.GoldOre, Block.Crystal, Block.Torch, Block.Lantern, Block.Bedrock, Block.Rocket,
-        Block.Nuke,
+        Block.Door, Block.Ladder, Block.Dirt, Block.Grass, Block.SnowGrass, Block.Snow, Block.Ice, Block.Leaves, Block.Cactus,
+        Block.TallGrass, Block.FlowerRed, Block.FlowerYellow, Block.CoalOre, Block.IronOre, Block.GoldOre, Block.Crystal, Block.Torch, Block.Lantern,
+        Block.Bedrock, Block.Rocket, Block.Nuke,
     ];
 
     /// <summary>The mode a world starts in: its own, as it is begun.</summary>

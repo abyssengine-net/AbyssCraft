@@ -324,11 +324,23 @@ public sealed class Streamer
     }
 
     /// <summary>
-    /// Takes away what the block at (x, y, z), gone, held up — a plant or a torch standing on it, a
-    /// torch on its side (<see cref="Blocks.HolderOf"/>) — and adds each to <paramref name="fell"/>
-    /// with what it was, for its drop.
+    /// Takes away what the block at (x, y, z), gone, held up — a plant, a torch or a door standing on
+    /// it, a torch or a ladder on its side (<see cref="Blocks.HolderOf"/>) — and what those held up in
+    /// turn, a door's upper half on its lower, and adds each to <paramref name="fell"/> with what it
+    /// was, for its drop.
     /// </summary>
     public void LetFall(int x, int y, int z, List<(int X, int Y, int Z, Block Block)> fell)
+    {
+        int from = fell.Count;
+        Fall(x, y, z, fell);
+        for (int i = from; i < fell.Count; i++)
+        {
+            Fall(fell[i].X, fell[i].Y, fell[i].Z, fell);
+        }
+    }
+
+    // What the block at (x, y, z), gone, held up itself, taken away.
+    private void Fall(int x, int y, int z, List<(int X, int Y, int Z, Block Block)> fell)
     {
         foreach ((int dx, int dy, int dz) in Held)
         {

@@ -1,0 +1,14 @@
+{
+  "version": 3,
+  "guid": "349178a757724a94ab1494403f1d5393",
+  "import": {
+    "filter": "point",
+    "wrap": "clamp",
+    "mipmaps": "off",
+    "compression": "uncompressed"
+  },
+  "address": "blocks/ladder.png",
+  "labels": [
+    "blocks"
+  ]
+}

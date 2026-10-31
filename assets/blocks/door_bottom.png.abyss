@@ -1,0 +1,14 @@
+{
+  "version": 3,
+  "guid": "807611ba6e4041beb00586f59af32605",
+  "import": {
+    "filter": "point",
+    "wrap": "clamp",
+    "mipmaps": "off",
+    "compression": "uncompressed"
+  },
+  "address": "blocks/door_bottom.png",
+  "labels": [
+    "blocks"
+  ]
+}

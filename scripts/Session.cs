@@ -38,10 +38,11 @@ public sealed class Session
         PlayerState? player = null;
         IReadOnlyList<DropState> drops = [];
         IReadOnlyList<ArmedState> armed = [];
+        IReadOnlyList<DoorState> doors = [];
         try
         {
             save = start.Saved is WorldInfo info
-                ? WorldSave.Open(world, info, out player, out drops, out armed)
+                ? WorldSave.Open(world, info, out player, out drops, out armed, out doors)
                 : WorldSave.Create(world, start.Name ?? "New World", start.Seed, start.Mode);
         }
         catch (Exception failed) when (failed is IOException or UnauthorizedAccessException or InvalidOperationException or JsonException or KeyNotFoundException or FormatException)
@@ -71,19 +72,21 @@ public sealed class Session
         Drops.Restore(world, drops);
         Nukes.Clear(world);
         Nukes.Restore(armed);
+        Doors.Clear(world);
+        Doors.Restore(doors);
         Sky.Time = save.Info.Time;
         Log.Info($"playing {save.Info.Name} in {Modes.Name(save.Info.Mode)}, seed {save.Info.Seed}, {(player is null ? "new" : "as it was left")}");
         return new Session(world, save, streamer);
     }
 
-    /// <summary>Saves it: every column changed, its mode, where the player is, what they carry and how they are, the items lying about and the bombs armed.</summary>
+    /// <summary>Saves it: every column changed, its mode, where the player is, what they carry and how they are, the items lying about, the bombs armed and the doors.</summary>
     public void Save()
     {
         try
         {
             int columns = Streamer.SaveEdited();
             var player = new PlayerState(Players.Feet, Players.Yaw, Players.Pitch, Inventory.Selected, Inventory.Snapshot(), Players.Flying, Health.Life, Health.Breath);
-            Saved.Write(player, Sky.Time, Drops.Saved, Modes.Current, Nukes.Saved);
+            Saved.Write(player, Sky.Time, Drops.Saved, Modes.Current, Nukes.Saved, Doors.Saved);
             Log.Info($"saved {Saved.Info.Name}: {columns} columns changed");
         }
         catch (Exception failed) when (failed is IOException or UnauthorizedAccessException)
@@ -101,6 +104,7 @@ public sealed class Session
         Drops.Clear(_world);
         Rockets.Clear(_world);
         Nukes.Clear(_world);
+        Doors.Clear(_world);
         Sky.Hide(_world);
         Clouds.Hide(_world);
     }

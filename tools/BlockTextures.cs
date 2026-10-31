@@ -59,6 +59,10 @@ var tiles = new (string Name, Func<Rgba[]> Draw)[]
     ("crystal", Crystal),
     ("nuke_side", NukeSide),
     ("nuke_top", NukeTop),
+    ("door_bottom", DoorBottom),
+    ("door_top", DoorTop),
+    ("door", DoorItem),
+    ("ladder", Ladder),
 };
 
 // The ten stages a block cracks through as it is dug at (scripts/Hands.cs), drawn over it darkening
@@ -888,6 +892,112 @@ static Rgba[] NukeTop()
     }
 
     Frame(p, steel[0]);
+    return p;
+}
+
+// A door's lower half: vertical boards in a dark frame, crossed by two rails, the iron handle near
+// its top on the left, the side away from the hinge (scripts/Doors.cs draws the left away from it).
+static Rgba[] DoorBottom()
+{
+    Rgba frame = Rgba.Hex(0x5e4220), iron = Rgba.Hex(0x3a3a40), shine = Rgba.Hex(0x9a9aa2);
+    Rgba[] p = DoorBoards();
+    for (int x = 0; x < Size; x++)
+    {
+        Set(p, x, 15, frame);
+        Set(p, x, 4, frame);
+        Set(p, x, 11, frame);
+    }
+
+    Stroke(p, iron, (2, 1), (3, 1), (2, 2));
+    Stroke(p, shine, (3, 2));
+    return p;
+}
+
+// A door's upper half: its frame round four panes of clear glass, cut out, under a rail, the boards
+// below them.
+static Rgba[] DoorTop()
+{
+    Rgba frame = Rgba.Hex(0x5e4220);
+    Rgba[] p = DoorBoards();
+    for (int x = 0; x < Size; x++)
+    {
+        Set(p, x, 0, frame);
+        Set(p, x, 11, frame);
+    }
+
+    for (int y = 2; y <= 9; y++)
+    {
+        for (int x = 3; x <= 12; x++)
+        {
+            Set(p, x, y, x is 7 or 8 || y is 5 or 6 ? frame : Rgba.Clear);
+        }
+    }
+
+    return p;
+}
+
+// A door's boards: four of them upright, each a shade of the planks' wood, between the frame's posts.
+static Rgba[] DoorBoards()
+{
+    Rgba frame = Rgba.Hex(0x5e4220);
+    Rgba[] p = Fill(WoodRamp[1]);
+    for (int y = 0; y < Size; y++)
+    {
+        for (int x = 0; x < Size; x++)
+        {
+            int board = (x - 2) / 3;
+            Set(p, x, y, x is < 2 or > 13 ? frame : (x - 2) % 3 == 2 ? WoodRamp[0] : WoodRamp[1 + (board % 2)]);
+        }
+    }
+
+    Speckle(p, WoodRamp, 3, seed: 81, cells: 1, share: 0.08);
+    for (int y = 0; y < Size; y++)
+    {
+        Stroke(p, frame, (0, y), (1, y), (14, y), (15, y));
+    }
+
+    return p;
+}
+
+// A door as it is carried: the whole of it, narrow, its window above and its handle at the middle,
+// on nothing.
+static Rgba[] DoorItem()
+{
+    Rgba frame = Rgba.Hex(0x5e4220), iron = Rgba.Hex(0x3a3a40), glass = Rgba.Hex(0xb8dcef);
+    Rgba[] p = Fill(Rgba.Clear);
+    for (int y = 0; y < Size; y++)
+    {
+        for (int x = 3; x <= 12; x++)
+        {
+            bool edge = x is 3 or 12 || y is 0 or 15;
+            bool pane = y is >= 2 and <= 6 && x is >= 5 and <= 10 && x is not (7 or 8) && y != 4;
+            Set(p, x, y, edge ? frame : pane ? glass : y is 8 or 12 ? frame : WoodRamp[1 + ((x - 4) / 3 % 2)]);
+        }
+    }
+
+    Stroke(p, iron, (5, 9), (5, 10));
+    return p;
+}
+
+// A ladder: two rails up its sides and four rungs between them, on nothing.
+static Rgba[] Ladder()
+{
+    Rgba[] p = Fill(Rgba.Clear);
+    for (int y = 0; y < Size; y++)
+    {
+        Stroke(p, WoodRamp[2], (2, y), (12, y));
+        Stroke(p, WoodRamp[0], (3, y), (13, y));
+    }
+
+    foreach (int y in (int[])[2, 6, 10, 14])
+    {
+        for (int x = 4; x <= 11; x++)
+        {
+            Set(p, x, y, WoodRamp[3]);
+            Set(p, x, y + 1, WoodRamp[1]);
+        }
+    }
+
     return p;
 }
 
