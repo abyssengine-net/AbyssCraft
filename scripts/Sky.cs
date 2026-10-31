@@ -42,6 +42,12 @@ public static class Sky
     // How far south of overhead the sun's and the moon's path leans: they cross the southern sky.
     private const float Lean = 0.35f;
 
+    // How far the light turns at a time, as a share of a day: a quarter of a degree, every five
+    // sixths of a second. Turned a little at every frame, as the sun and the moon are, every shadow's
+    // edge crawled with it, its pixels in the light at one frame and in the shadow at the next; a
+    // step at a time, the shadows stand still between the steps.
+    private const float LightStep = 1f / 1440f;
+
     // How strong the sun is at its highest, in lux, and the moon; and the light everything is seen
     // by besides, by day and by night, in candela a square meter.
     private const float SunLux = 2000f;
@@ -70,6 +76,7 @@ public static class Sky
     private static (bool Sun, bool Moon, bool Stars) s_shown;
     private static float s_warmth = -1f;
     private static float s_shine = -1f;
+    private static float s_lightTurn = float.NaN;
 
     /// <summary>The time of day, as a share of a day from sunrise: a quarter is noon, a half sunset, three quarters midnight.</summary>
     public static float Time { get; set; } = Morning;
@@ -101,6 +108,7 @@ public static class Sky
         // Whatever the last play left here, as a game on its own starts.
         (s_light, s_sun, s_moon, s_stars, s_sizes, s_shown) = (0, 0, 0, 0, new Sun(), default);
         (s_warmth, s_shine, Time, Color, Daylight, Dusk) = (-1f, -1f, Morning, DaySky, 1f, 0f);
+        s_lightTurn = float.NaN;
 
         schedule.Add("Sun", [sun.Read()], context =>
         {
@@ -177,13 +185,20 @@ public static class Sky
 
         if (s_light != 0)
         {
-            // The sun's light while it is up and a little after; then the moon's, opposite it.
+            // The sun's light while it is up and a little after; then the moon's, opposite it,
+            // turned a step at a time (LightStep), the moon's half a turn on from the sun's.
             bool sunUp = high > -0.06f;
-            Vector3 from = sunUp ? toSun : -toSun;
+            float lightTurn = (MathF.Round(Time / LightStep) * LightStep) + (sunUp ? 0f : 0.5f);
+            if (lightTurn != s_lightTurn)
+            {
+                s_lightTurn = lightTurn;
+                float angle = lightTurn * MathF.Tau;
+                Quaternion shining = Facing(-Vector3.Normalize(new Vector3(MathF.Cos(angle), MathF.Sin(angle), sunUp ? Lean : -Lean)));
+                world.WriteTransform(s_light, Transform.Identity with { RotationX = shining.X, RotationY = shining.Y, RotationZ = shining.Z, RotationW = shining.W });
+            }
+
             Vector3 color = sunUp ? Vector3.Lerp(LowSun, HighSun, SmoothStep(0f, 0.45f, high)) : MoonLight;
             float lux = sunUp ? SunLux * SmoothStep(-0.06f, 0.25f, high) : MoonLux * SmoothStep(0.06f, 0.3f, -high);
-            Quaternion shining = Facing(-from);
-            world.WriteTransform(s_light, Transform.Identity with { RotationX = shining.X, RotationY = shining.Y, RotationZ = shining.Z, RotationW = shining.W });
             world.SetLight(s_light, color, lux);
         }
 

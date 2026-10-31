@@ -1,6 +1,7 @@
 // The terrain: every block's faces, out of the block atlas, lit by the sky, fire and crystals as
-// their corners say (lighting.wgsl). Leaves' and glass's material is cut out, and its shadow with
-// it, by the prepass fragment at the end.
+// their corners say (lighting.wgsl), times `light`; an item lying or flying, a mesh whose corners
+// are all lit whole, is lit by its material's `light` alone, and a block's bits by their color.
+// Leaves' and glass's material is cut out, and its shadow with it, by the prepass fragment at the end.
 #ifdef PREPASS_PIPELINE
 #import bevy_pbr::prepass_io::{VertexOutput, FragmentOutput}
 #else
@@ -16,6 +17,8 @@ struct Params {
     reflectance: f32, // = 0.15
     cutoff: f32, // = 0.5
     daylight: f32, // = 1
+    light: vec4<f32>, // = 1, 1, 1, 1
+    held_light: vec4<f32>, // = 0, 0, 0, 0
 }
 
 @group(#{MATERIAL_BIND_GROUP}) @binding(0) var<uniform> params: Params;
@@ -41,9 +44,24 @@ fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragment
     }
 #endif
 
+#ifdef VERTEX_COLORS
+    let light = in.color * params.light;
+#else
+    let light = vec4(1.0, 0.0, 0.0, 1.0) * params.light;
+#endif
+
     var out: FragmentOutput;
-    let lighting = Lighting(params.roughness, params.reflectance, params.daylight, params.fire_color.rgb, params.crystal_color.rgb);
-    out.color = lit(in, is_front, color, lighting);
+    let lighting = Lighting(
+        params.roughness,
+        params.reflectance,
+        params.daylight,
+        params.fire_color.rgb,
+        params.crystal_color.rgb,
+        params.held_light.xy,
+    );
+    // Whole wherever it is drawn, as Bevy's own surfaces are: the texture's alpha, a far leaf's
+    // mipmap's 0.81, says where it is cut out and not how see-through what is left is.
+    out.color = vec4(lit(in, is_front, color, light, lighting).rgb, 1.0);
     return out;
 }
 #else

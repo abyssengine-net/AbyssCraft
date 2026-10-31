@@ -24,7 +24,8 @@ the browser with it.
 - **Water and ice**: the water's ripples drift as it moves, its surface rises and falls with the
   waves, and ice shines in the sun and the moonlight as the water does.
 - **Day and night**: a day lasts twenty minutes. The sun and the moon cross the sky, the stars come
-  out at night, and clouds drift past overhead.
+  out at night, and clouds drift past overhead. The shadows they cast turn a quarter of a degree at a
+  time, so they stand still in between instead of crawling at every frame.
 - **Moving around**: walk, sprint, jump, crouch (which stops you walking off an edge), swim, and fly
   by pressing Jump twice quickly.
 - **Building**: dig blocks out, each taking as long as it is hard, cracking as it goes and dropping
@@ -32,7 +33,8 @@ the browser with it.
 - **Light**: torches stand on a block or lean out from its side, and a lantern block glows; each
   lights the blocks round it warm, as far as fourteen blocks, by night and in caves, and the crystals
   light theirs cold. A new world starts with 64 torches and 16 lanterns; a torch drops when the block
-  holding it is broken.
+  holding it is broken. One held in the hand lights the way as one put down there would, and a
+  broken block's bits, items lying about and rockets are lit by the light where they are.
 - **Rockets**: a new world starts with 64. Held, Use fires one straight ahead, trailing smoke; it
   goes off at the first thing it meets, or after four seconds in the air, clearing the blocks within
   six and a half of it in fire and smoke and throwing back anything near.

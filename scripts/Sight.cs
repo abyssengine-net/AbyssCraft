@@ -89,6 +89,12 @@ public static class Openings
 /// axis, as no line of sight does. Caves sealed in the rock are not drawn from above the ground, nor
 /// the ground from deep in a cave; nor do they cast shadows, which none of them could be seen in.
 /// </summary>
+/// <remarks>
+/// <b>A section is searched on from each face it is come into by</b>, once a face. One holding open
+/// blocks apart — a crater a rocket left and a cave beside it — leads from each face only where that
+/// face's open blocks go; searched on only from the face it was first come into by, it hid whatever
+/// lay beyond its other open blocks, and a crater's wall was a hole to the sky.
+/// </remarks>
 public sealed class Sight
 {
     private const byte Reached = 0x80;
@@ -99,9 +105,13 @@ public sealed class Sight
     // is open.
     private ulong[]?[] _columns = [];
 
-    // Each section of the square: the ways the search went to reach it, a bit a direction, and Reached.
+    // Each section of the square: the faces it was come into by, a bit a face, and Reached.
+    private byte[] _entered = [];
+
+    // Each section's face come into by: the ways the search went to reach it there, a bit a direction.
     private byte[] _ways = [];
-    private byte[] _from = [];
+
+    // What is still to be searched on from: a section and the face it was come into by, six a section.
     private int[] _waiting = [];
     private int _radius = -1;
     private int _side;
@@ -120,8 +130,8 @@ public sealed class Sight
             _radius = radius;
             _side = (2 * radius) + 1;
             _columns = new ulong[]?[_side * _side];
-            _ways = new byte[_side * _side * Column.Sections];
-            _from = new byte[_ways.Length];
+            _entered = new byte[_side * _side * Column.Sections];
+            _ways = new byte[_entered.Length * 6];
             _waiting = new int[_ways.Length];
         }
 
@@ -134,7 +144,7 @@ public sealed class Sight
             }
         }
 
-        Array.Clear(_ways);
+        Array.Clear(_entered);
         int eyeX = FloorDiv(eye.X) - center.X + radius, eyeZ = FloorDiv(eye.Z) - center.Z + radius;
         int eyeY = (int)MathF.Floor(eye.Y / Column.SectionHeight);
         _everything = eyeY < 0 || (uint)eyeX >= (uint)_side || (uint)eyeZ >= (uint)_side;
@@ -155,7 +165,7 @@ public sealed class Sight
         else
         {
             int start = Cell(eyeX, eyeY, eyeZ);
-            _ways[start] = Reached;
+            _entered[start] = Reached;
             for (int way = 0; way < 6; way++)
             {
                 if (Next(start, way) is int next and >= 0)
@@ -167,23 +177,29 @@ public sealed class Sight
 
         for (int head = 0; head < count; head++)
         {
-            int at = _waiting[head];
+            (int at, int from) = (_waiting[head] / 6, _waiting[head] % 6);
             ulong openings = _columns[at / Column.Sections]?[at % Column.Sections] ?? Openings.All;
-            int ways = _ways[at] & ~Reached;
+            int ways = _ways[_waiting[head]];
             for (int way = 0; way < 6; way++)
             {
-                if ((ways & (1 << (way ^ 1))) == 0 && Openings.Join(openings, _from[at], way) && Next(at, way) is int next and >= 0 && _ways[next] == 0)
+                if ((ways & (1 << (way ^ 1))) == 0 && Openings.Join(openings, from, way) && Next(at, way) is int next and >= 0)
                 {
                     Reach(next, ways | (1 << way), way ^ 1);
                 }
             }
         }
 
+        // Into a section by a face, searched on from there unless it was come into by that face before.
         void Reach(int cell, int ways, int from)
         {
-            _ways[cell] = (byte)(ways | Reached);
-            _from[cell] = (byte)from;
-            _waiting[count++] = cell;
+            if ((_entered[cell] & (1 << from)) != 0)
+            {
+                return;
+            }
+
+            _entered[cell] |= (byte)((1 << from) | Reached);
+            _ways[(cell * 6) + from] = (byte)ways;
+            _waiting[count++] = (cell * 6) + from;
         }
     }
 
@@ -191,7 +207,7 @@ public sealed class Sight
     public bool Sees(int x, int z, int section)
     {
         int gx = x - _center.X + _radius, gz = z - _center.Z + _radius;
-        return _everything || (uint)gx >= (uint)_side || (uint)gz >= (uint)_side || _ways[Cell(gx, section, gz)] != 0;
+        return _everything || (uint)gx >= (uint)_side || (uint)gz >= (uint)_side || _entered[Cell(gx, section, gz)] != 0;
     }
 
     private int Cell(int gx, int section, int gz) => (((gz * _side) + gx) * Column.Sections) + section;

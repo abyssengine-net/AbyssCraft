@@ -20,6 +20,7 @@ struct Params {
     daylight: f32, // = 1
     wave_height: f32, // = 0.05
     wave_speed: f32, // = 1
+    held_light: vec4<f32>, // = 0, 0, 0, 0
 }
 
 @group(#{MATERIAL_BIND_GROUP}) @binding(0) var<uniform> params: Params;
@@ -79,8 +80,21 @@ fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragment
     color *= textureSample(blocks, blocks_sampler, in.uv);
 #endif
 
+#ifdef VERTEX_COLORS
+    let light = in.color;
+#else
+    let light = vec4(1.0, 0.0, 0.0, 1.0);
+#endif
+
     var out: FragmentOutput;
-    let lighting = Lighting(params.roughness, params.reflectance, params.daylight, params.fire_color.rgb, params.crystal_color.rgb);
-    out.color = lit(in, is_front, color, lighting);
+    let lighting = Lighting(
+        params.roughness,
+        params.reflectance,
+        params.daylight,
+        params.fire_color.rgb,
+        params.crystal_color.rgb,
+        params.held_light.xy,
+    );
+    out.color = lit(in, is_front, color, light, lighting);
     return out;
 }

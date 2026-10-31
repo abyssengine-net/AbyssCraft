@@ -184,6 +184,40 @@ public sealed class Streamer
         return y > sky ? 1f : MathF.Max(SectionLight.Darkest, 1f - ((sky - y) / 6f));
     }
 
+    /// <summary>
+    /// How much light there is at (x, y, z): the sky's as it reaches down (<see cref="SkyLightAt"/>),
+    /// and the lamps' as its section was last lit; all the sky and no lamp where nothing is made.
+    /// </summary>
+    public Light LightAt(int x, int y, int z)
+    {
+        float sky = SkyLightAt(x, y, z);
+        (int X, int Z) at = (FloorDiv(x, Column.Size), FloorDiv(z, Column.Size));
+        if ((uint)y >= Column.Height || !_columns.TryGetValue(at, out Loaded? loaded) || loaded.Lamps[y / Column.SectionHeight] is not byte[] lamps)
+        {
+            return new Light(sky, 0f, 0f);
+        }
+
+        int cell = ((((y % Column.SectionHeight) * Column.Size) + (z - (at.Z * Column.Size))) * Column.Size) + x - (at.X * Column.Size);
+        return new Light(sky, (lamps[cell] >> 4) / (float)Blocks.Brightest, (lamps[cell] & 15) / (float)Blocks.Brightest);
+    }
+
+    /// <summary>
+    /// The light round (x, y, z) at its brightest, its own and the six cells' beside it: for a block
+    /// just broken, whose cell was solid, and so unlit, when its section was last lit.
+    /// </summary>
+    public Light LightAround(int x, int y, int z)
+    {
+        Light light = LightAt(x, y, z);
+        foreach ((int dx, int dy, int dz) in Beside)
+        {
+            light = light.Max(LightAt(x + dx, y + dy, z + dz));
+        }
+
+        return light;
+    }
+
+    private static readonly (int X, int Y, int Z)[] Beside = [(1, 0, 0), (-1, 0, 0), (0, 1, 0), (0, -1, 0), (0, 0, 1), (0, 0, -1)];
+
     /// <summary>The highest block that is not air at a world column, or -1 where none is generated.</summary>
     public int TopAt(int x, int z)
     {
@@ -490,6 +524,7 @@ public sealed class Streamer
     // has nothing.
     private void Put(Loaded column, SectionMeshes meshes, CommandBuffer commands)
     {
+        column.Lamps[meshes.Section] = meshes.Lamps;
         if (column.Openings[meshes.Section] != meshes.Openings)
         {
             column.Openings[meshes.Section] = meshes.Openings;
@@ -773,6 +808,9 @@ public sealed class Streamer
 
         /// <summary>Each section's layer's entity and mesh, section by section, a layer each of <see cref="Blocks.Layers"/>.</summary>
         public Piece[] Pieces { get; } = new Piece[Column.Sections * Blocks.Layers];
+
+        /// <summary>Each section's lamps' light as it was last meshed: see <see cref="SectionLight.Lamps"/>.</summary>
+        public byte[]?[] Lamps { get; } = new byte[]?[Column.Sections];
 
         /// <summary>Which of each section's faces lead to which through it, all of them until it is meshed.</summary>
         public ulong[] Openings { get; } = Enumerable.Repeat(AbyssCraft.Openings.All, Column.Sections).ToArray();

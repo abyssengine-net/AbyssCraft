@@ -16,8 +16,9 @@ namespace AbyssCraft;
 /// is put on top of it. One whose column is not made yet waits.
 /// </para>
 /// <para>
-/// <b>Shaded as the blocks round it are</b>: its layer's material darkened to the sky's light where
-/// it lies (<see cref="BlockAtlas.Shaded"/>), so one in a cave is as dark as the cave.
+/// <b>Lit as the blocks round it are</b>: its layer's look on the terrain's shader, lit by the sky and
+/// the lamps where it lies (<see cref="BlockAtlas.Lit"/>), so one in a cave is as dark as the cave and
+/// one by a torch as warm.
 /// </para>
 /// <para>
 /// <b>Picked up</b> half a second after it falls, within a block of the player's body, where the
@@ -214,7 +215,8 @@ public static class Drops
         SpawnBatch batch = commands.Spawn(archetype, 1);
         batch.GetSpan<Transform>(0)[0] = Transform.Identity with { TranslationX = at.X, TranslationY = at.Y, TranslationZ = at.Z };
         ulong entity = batch.Entities[0];
-        commands.SetMesh(entity, mesh, atlas.Shaded(world, kind.Layer, BlockAtlas.ShadeSteps - 1));
+        MaterialId lit = atlas.Lit(world, kind.Layer, new Light(1f, 0f, 0f), Blocks.Glows(block));
+        commands.SetMesh(entity, mesh, lit);
 
         // Too many lying about: the one that has lain longest goes.
         if (s_drops.Count >= Most)
@@ -234,7 +236,7 @@ public static class Drops
             Age = age,
             Turn = s_random.Range(0f, MathF.Tau),
             Entity = entity,
-            Shade = BlockAtlas.ShadeSteps - 1,
+            Material = lit,
         });
     }
 
@@ -377,8 +379,8 @@ public static class Drops
         }
     }
 
-    // Where an item is drawn: a little above where it lies, bobbing and turning; and shaded as the
-    // blocks round it are, its material changed only as that changes.
+    // Where an item is drawn: a little above where it lies, bobbing and turning; and lit as the blocks
+    // round it are, its material changed only as that changes.
     private static void Draw(World world, Streamer streamer, Drop drop, ref CommandBuffer? commands)
     {
         float bob = 0.06f + (0.05f * MathF.Sin(drop.Age * 2.4f));
@@ -388,11 +390,14 @@ public static class Drops
         world.WriteTransform(drop.Entity, placed);
 
         (int x, int y, int z) = Cell(drop.At);
-        int shade = (int)MathF.Round(Math.Clamp(streamer.SkyLightAt(x, y, z), 0f, 1f) * (BlockAtlas.ShadeSteps - 1));
-        if (shade != drop.Shade && s_atlas is BlockAtlas atlas)
+        if (s_atlas is BlockAtlas atlas)
         {
-            drop.Shade = shade;
-            (commands ??= world.CreateCommandBuffer()).SetMesh(drop.Entity, s_meshes[drop.Block], atlas.Shaded(world, Blocks.Of(drop.Block).Layer, shade));
+            MaterialId lit = atlas.Lit(world, Blocks.Of(drop.Block).Layer, streamer.LightAt(x, y, z), Blocks.Glows(drop.Block));
+            if (lit != drop.Material)
+            {
+                drop.Material = lit;
+                (commands ??= world.CreateCommandBuffer()).SetMesh(drop.Entity, s_meshes[drop.Block], lit);
+            }
         }
     }
 
@@ -410,7 +415,7 @@ public static class Drops
         public float Age;
         public float Turn;
         public ulong Entity;
-        public int Shade;
+        public MaterialId Material;
 
         // How far through flying to the player, 0 to 1, from where it was; less than 0 where it lies.
         public float Flying = -1f;

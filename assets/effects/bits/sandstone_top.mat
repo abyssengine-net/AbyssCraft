@@ -1,16 +1,16 @@
 {
   "abyssMaterial": 2,
   "ids": {
-    "base_color": "4b92100f5b974323a4aff55271b2e043"
+    "blocks": "4b92100f5b974323a4aff55271b2e043",
+    "shader": "15d6fcd4dbda4f5aa4e366fb9795be58"
   },
-  "shader": "standard",
+  "shader": "shaders/terrain.wgsl",
   "textures": {
-    "base_color": "blocks/sandstone_top.png"
+    "blocks": "blocks/sandstone_top.png"
   },
   "values": {
     "alpha_mode": "mask",
-    "alpha_cutoff": 0.5,
-    "perceptual_roughness": 1,
-    "reflectance": 0.15
+    "reflectance": 0.15,
+    "roughness": 1
   }
 }

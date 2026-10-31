@@ -1,16 +1,16 @@
 {
   "abyssMaterial": 2,
   "ids": {
-    "base_color": "93bc663b09a0445a8eed9ef863a67248"
+    "blocks": "93bc663b09a0445a8eed9ef863a67248",
+    "shader": "15d6fcd4dbda4f5aa4e366fb9795be58"
   },
-  "shader": "standard",
+  "shader": "shaders/terrain.wgsl",
   "textures": {
-    "base_color": "blocks/snow_grass_side.png"
+    "blocks": "blocks/snow_grass_side.png"
   },
   "values": {
     "alpha_mode": "mask",
-    "alpha_cutoff": 0.5,
-    "perceptual_roughness": 1,
-    "reflectance": 0.15
+    "reflectance": 0.15,
+    "roughness": 1
   }
 }

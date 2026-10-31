@@ -140,17 +140,20 @@ foreach ((string name, int frames, Func<int, Rgba[]> draw) in strips)
     Console.WriteLine($"{name}: {frames} frames drawn into {png}");
 }
 
-// Each texture's bits, as a broken block flies apart (scripts/Bits.cs): a lit material of Bevy's own
-// surface drawing the texture, as rough as the blocks are and its clear pixels cut away, so the bits
-// are lit as the blocks round them are. Written where there is none yet, addressable so a build packs
-// it, as nothing but the game's code names it.
+// Each texture's bits, as a broken block flies apart (scripts/Bits.cs): the terrain's shader drawing
+// the texture, cut out where it is clear, as rough as the blocks are, so the bits are lit as the
+// blocks round them are, by the sky, the lamps and what the hand holds. Written where there is none
+// yet, or where one runs Bevy's own surface still; addressable so a build packs it, as nothing but the
+// game's code names it.
 string bits = Path.Combine(game, "assets", "effects", "bits");
 Directory.CreateDirectory(bits);
+using var terrainSidecar = System.Text.Json.JsonDocument.Parse(File.ReadAllText(Path.Combine(game, "shaders", "terrain.wgsl.abyss")));
+string terrain = terrainSidecar.RootElement.GetProperty("guid").GetString()!;
 int materials = 0;
 foreach ((string name, _) in tiles)
 {
     string material = Path.Combine(bits, name + ".mat");
-    if (name == "water" || File.Exists(material))
+    if (name == "water" || (File.Exists(material) && File.ReadAllText(material).Contains("shaders/terrain.wgsl", StringComparison.Ordinal)))
     {
         continue;
     }
@@ -161,21 +164,27 @@ foreach ((string name, _) in tiles)
         {
           "abyssMaterial": 2,
           "ids": {
-            "base_color": "{{texture}}"
+            "blocks": "{{texture}}",
+            "shader": "{{terrain}}"
           },
-          "shader": "standard",
+          "shader": "shaders/terrain.wgsl",
           "textures": {
-            "base_color": "blocks/{{name}}.png"
+            "blocks": "blocks/{{name}}.png"
           },
           "values": {
             "alpha_mode": "mask",
-            "alpha_cutoff": 0.5,
-            "perceptual_roughness": 1,
-            "reflectance": 0.15
+            "reflectance": 0.15,
+            "roughness": 1
           }
         }
 
         """);
+    if (File.Exists(material + ".abyss"))
+    {
+        materials++;
+        continue;
+    }
+
     File.WriteAllText(material + ".abyss", $$"""
         {
           "version": 3,

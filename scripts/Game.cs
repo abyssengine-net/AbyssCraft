@@ -79,7 +79,7 @@ public sealed class Game : IPlugin
             Sky.Start(world);
             Clouds.Start(world);
             Sounds.Load(world);
-            Bits.Load(world);
+            Bits.Load(world, atlas);
             world.Preferences.Use<GameSettings>().Apply(world);
 
             while (true)
@@ -227,6 +227,10 @@ public sealed class Game : IPlugin
                 seen = View(world, seen);
                 Sky.Step(world);
                 atlas.Daylight(world, Sky.Daylight);
+
+                // A lamp in the hand lights the way as a lamp put there would.
+                (int fire, int cold) = Blocks.LightOf(Hands.Holding);
+                atlas.Held(world, fire / (float)Blocks.Brightest, cold / (float)Blocks.Brightest);
                 bool under = Air(world, streamer);
                 Clouds.Step(world, streamer.Terrain.Seed, Sky.Color, under);
             }
@@ -246,7 +250,7 @@ public sealed class Game : IPlugin
                 if (made.Kind == BodySoundKind.Landing)
                 {
                     (int x, int y, int z) = ((int)MathF.Floor(made.At.X), (int)MathF.Floor(made.At.Y), (int)MathF.Floor(made.At.Z));
-                    Bits.Landed(world, made.Block, made.At, made.Speed, streamer.SkyLightAt(x, y, z));
+                    Bits.Landed(world, made.Block, made.At, made.Speed, streamer.LightAround(x, y, z));
                 }
             }
 

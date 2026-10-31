@@ -248,7 +248,7 @@ public static class Hands
         streamer.SetBlock(at.X, at.Y, at.Z, Block.Air);
         Drops.Burst(world, Blocks.DropOf(broken), at.X, at.Y, at.Z);
         Sounds.Broken(world, broken, at.X, at.Y, at.Z);
-        Bits.Burst(world, broken, at.X, at.Y, at.Z, streamer.SkyLightAt(at.X, at.Y, at.Z));
+        Bits.Burst(world, broken, at.X, at.Y, at.Z, streamer.LightAround(at.X, at.Y, at.Z));
         Sea.Opened(at.X, at.Y, at.Z);
         var fell = new List<(int X, int Y, int Z, Block Block)>();
         streamer.LetFall(at.X, at.Y, at.Z, fell);

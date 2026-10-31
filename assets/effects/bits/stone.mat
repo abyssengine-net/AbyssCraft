@@ -1,16 +1,16 @@
 {
   "abyssMaterial": 2,
   "ids": {
-    "base_color": "e5ca226035ff471682f336acb4952131"
+    "blocks": "e5ca226035ff471682f336acb4952131",
+    "shader": "15d6fcd4dbda4f5aa4e366fb9795be58"
   },
-  "shader": "standard",
+  "shader": "shaders/terrain.wgsl",
   "textures": {
-    "base_color": "blocks/stone.png"
+    "blocks": "blocks/stone.png"
   },
   "values": {
     "alpha_mode": "mask",
-    "alpha_cutoff": 0.5,
-    "perceptual_roughness": 1,
-    "reflectance": 0.15
+    "reflectance": 0.15,
+    "roughness": 1
   }
 }

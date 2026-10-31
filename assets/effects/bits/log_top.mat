@@ -1,16 +1,16 @@
 {
   "abyssMaterial": 2,
   "ids": {
-    "base_color": "1042ea6f333d4339af05708f8c4fb6ba"
+    "blocks": "1042ea6f333d4339af05708f8c4fb6ba",
+    "shader": "15d6fcd4dbda4f5aa4e366fb9795be58"
   },
-  "shader": "standard",
+  "shader": "shaders/terrain.wgsl",
   "textures": {
-    "base_color": "blocks/log_top.png"
+    "blocks": "blocks/log_top.png"
   },
   "values": {
     "alpha_mode": "mask",
-    "alpha_cutoff": 0.5,
-    "perceptual_roughness": 1,
-    "reflectance": 0.15
+    "reflectance": 0.15,
+    "roughness": 1
   }
 }

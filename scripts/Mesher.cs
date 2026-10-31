@@ -110,6 +110,35 @@ public sealed class SectionLight
         return _cold is null ? 0f : _cold[Cell(x, y, z)] / (float)Blocks.Brightest;
     }
 
+    /// <summary>
+    /// The lamps' light in each of the section's own cells, fire's level in the high half of a byte
+    /// and the crystals' in the low, a cell <c>(y * 16 + z) * 16 + x</c> up from the section's
+    /// bottom; none where no lamp reaches it. What things moving through it are lit by.
+    /// </summary>
+    public byte[]? Lamps()
+    {
+        Flood();
+        if (_fire is null && _cold is null)
+        {
+            return null;
+        }
+
+        byte[] lamps = new byte[Column.Size * Column.SectionHeight * Column.Size];
+        for (int y = 0; y < Column.SectionHeight; y++)
+        {
+            for (int z = 0; z < Column.Size; z++)
+            {
+                for (int x = 0; x < Column.Size; x++)
+                {
+                    int cell = Cell(x, _bottom + y, z);
+                    lamps[(((y * Column.Size) + z) * Column.Size) + x] = (byte)(((_fire?[cell] ?? 0) << 4) | (_cold?[cell] ?? 0));
+                }
+            }
+        }
+
+        return lamps;
+    }
+
     private int Cell(int x, int y, int z) => ((((y - _bottom - Low) * Box) + z - Low) * Box) + x - Low;
 
     // Every lamp in reach, from the sections of the nine columns that have any, flooded outward.
@@ -254,6 +283,29 @@ public sealed class SectionLight
     }
 }
 
+/// <summary>
+/// How much light there is somewhere, each from 0 to 1: the sky's, as far as it reaches down, and the
+/// lamps', fire's and the crystals'. What a thing moving through the world is lit by, as a block's
+/// face is by its corners' (<see cref="Streamer.LightAt"/>).
+/// </summary>
+public readonly record struct Light(float Sky, float Fire, float Cold)
+{
+    /// <summary>The brighter of each kind.</summary>
+    public Light Max(Light other) => new(MathF.Max(Sky, other.Sky), MathF.Max(Fire, other.Fire), MathF.Max(Cold, other.Cold));
+
+    /// <summary>Each kind to a fifteenth, as one whole number: lights the eye cannot tell apart are one.</summary>
+    public int Steps => (Step(Sky) << 8) | (Step(Fire) << 4) | Step(Cold);
+
+    /// <summary>
+    /// As the terrain's shader reads a light (shaders/lighting.wgsl), each kind to a fifteenth, and
+    /// unshaded; or glowing of itself, where <paramref name="glows"/>.
+    /// </summary>
+    public Vector4 Color(bool glows) =>
+        glows ? new Vector4(1f, 0f, 0f, MeshBuilder.Glows) : new Vector4(Step(Sky) / 15f, Step(Fire) / 15f, Step(Cold) / 15f, 1f);
+
+    private static int Step(float value) => (int)MathF.Round(Math.Clamp(value, 0f, 1f) * 15f);
+}
+
 /// <summary>One mesh's vertices and triangles as they are gathered: grown as it goes.</summary>
 public sealed class MeshBuilder
 {
@@ -292,6 +344,9 @@ public sealed class MeshBuilder
 
     /// <summary>A corner of a face that glows of itself: an alpha the shader takes as none of the blocks' shade can be.</summary>
     public const uint Glow = 0x300000FFu;
+
+    /// <summary><see cref="Glow"/>'s alpha, from 0 to 1.</summary>
+    public const float Glows = 0x30 / 255f;
 
     /// <summary>
     /// A quad of four corners counterclockwise seen from its front, each with its texture coordinate
@@ -409,7 +464,8 @@ public sealed class ShapeBuilder
 /// <param name="Section">Which section, from 0 at the bottom.</param>
 /// <param name="Layers">Its solid, cut-out, water and glossy meshes, by <see cref="BlockLayer"/>.</param>
 /// <param name="Openings">Which of its faces lead to which through it: see <see cref="AbyssCraft.Openings"/>.</param>
-public sealed record SectionMeshes(int Section, MeshBuilder?[] Layers, ulong Openings);
+/// <param name="Lamps">The lamps' light in its cells, or none where none reaches it: see <see cref="SectionLight.Lamps"/>.</param>
+public sealed record SectionMeshes(int Section, MeshBuilder?[] Layers, ulong Openings, byte[]? Lamps);
 
 /// <summary>A section's collider, or none where it has nothing solid.</summary>
 /// <param name="Section">Which section, from 0 at the bottom.</param>
@@ -500,7 +556,8 @@ public static class Mesher
         var layers = new MeshBuilder?[Blocks.Layers];
         if (around.Middle.Filled[section] == 0)
         {
-            return new SectionMeshes(section, layers, Openings.All);
+            // Nothing to draw, but a lamp's light may fill its air, where things fly.
+            return new SectionMeshes(section, layers, Openings.All, new SectionLight(around, section * Column.SectionHeight).Lamps());
         }
 
         Span<float> corners = stackalloc float[12];
@@ -580,7 +637,7 @@ public static class Mesher
             }
         }
 
-        return new SectionMeshes(section, layers, Openings.Of(around.Middle, section));
+        return new SectionMeshes(section, layers, Openings.Of(around.Middle, section), light.Lamps());
     }
 
     /// <summary>A section's collider: its <see cref="Collision"/> mesh, and the shape the physics engine makes of it, worked out here.</summary>

@@ -42,13 +42,27 @@ public sealed class BlockAtlas
     private readonly Dictionary<string, TileRect> _rects;
     private readonly Dictionary<string, byte[]> _pixels;
     private readonly Dictionary<string, ImageId> _apart;
-    private readonly MaterialSpec[] _specs;
-    private readonly Dictionary<(BlockLayer Layer, int Shade), MaterialId> _shaded = [];
-    private float _daylight = -1f;
+    // How each layer looks: how it is drawn over what is behind it, whether from both sides, how rough
+    // and how shiny, and how opaque.
+    private static readonly Look[] Looks =
+    [
+        new(AlphaKind.Opaque, BothSides: false, Roughness: 1f, Reflectance: 0.15f),
+        new(AlphaKind.Mask, BothSides: true, Roughness: 1f, Reflectance: 0.15f),
+        new(AlphaKind.Blend, BothSides: true, Roughness: 0.25f, Reflectance: 0.4f, Opacity: 0.78f),
+        new(AlphaKind.Opaque, BothSides: false, Roughness: 0.25f, Reflectance: 0.4f),
+    ];
 
-    private BlockAtlas(ImageId image, int width, int height, Dictionary<string, TileRect> rects, Dictionary<string, byte[]> pixels, Dictionary<string, ImageId> apart, MaterialSpec[] specs, MaterialId solid, MaterialId cutout, MaterialId water, MaterialId glossy, MaterialId crack)
+    private readonly ShaderId _terrain;
+    private readonly Dictionary<(BlockLayer Layer, int Steps), MaterialId> _items = [];
+    private readonly List<MaterialId> _lit = [];
+    private float _daylight = -1f;
+    private float _heldFire;
+    private float _heldCold;
+
+    private BlockAtlas(ImageId image, int width, int height, Dictionary<string, TileRect> rects, Dictionary<string, byte[]> pixels, Dictionary<string, ImageId> apart, ShaderId terrain, MaterialId solid, MaterialId cutout, MaterialId water, MaterialId glossy, MaterialId crack)
     {
-        _specs = specs;
+        _terrain = terrain;
+        _lit.AddRange([solid, cutout, water, glossy]);
         Image = image;
         Width = width;
         Height = height;
@@ -98,45 +112,86 @@ public sealed class BlockAtlas
         _ => Solid,
     };
 
-    /// <summary>How many steps <see cref="Shaded"/> darkens a material in: as dark as a cave's darkest is level 0.</summary>
-    public const int ShadeSteps = 16;
-
     /// <summary>
-    /// What a block's item lying in the world is drawn with (<see cref="Drops"/>): its layer's
-    /// material, as dark as level <paramref name="shade"/> of <see cref="ShadeSteps"/> says, so it is
-    /// shaded as the blocks round it are; each made once, as it is first asked for.
+    /// What a block's item lying or flying in the world is drawn with (<see cref="Drops"/>,
+    /// <see cref="Rockets"/>): its layer's look on the terrain's shader, lit as a face would be by
+    /// <paramref name="light"/>, each of its kinds to a fifteenth, or glowing as its block does where
+    /// <paramref name="glows"/>; each made once, as it is first asked for, and lit by the daylight and
+    /// what the hand holds from then on.
     /// </summary>
-    public MaterialId Shaded(World world, BlockLayer layer, int shade)
+    public MaterialId Lit(World world, BlockLayer layer, Light light, bool glows)
     {
-        shade = Math.Clamp(shade, 0, ShadeSteps - 1);
-        if (!_shaded.TryGetValue((layer, shade), out MaterialId made))
+        int steps = glows ? -1 : light.Steps;
+        if (!_items.TryGetValue((layer, steps), out MaterialId made))
         {
-            MaterialSpec spec = _specs[(int)layer];
-            float gray = (float)shade / (ShadeSteps - 1);
-            (spec.Red, spec.Green, spec.Blue) = (spec.Red * gray, spec.Green * gray, spec.Blue * gray);
-            made = world.CreateMaterial(spec);
-            _shaded[(layer, shade)] = made;
+            made = Made(world, _terrain, Image, Looks[(int)(layer == BlockLayer.Water ? BlockLayer.Solid : layer)]);
+            world.SetVector(made, "light", light.Color(glows));
+            Follow(world, made);
+            _items[(layer, steps)] = made;
         }
 
         return made;
     }
 
     /// <summary>
-    /// Tells the terrain how much daylight there is, from 0 at night to 1 by day (<see cref="Sky.Daylight"/>),
-    /// which a lamp's light is less of where the sky reaches; only as it changes, each change being
-    /// four materials made again.
+    /// Has a material running the terrain's lighting (shaders/lighting.wgsl) lit by the daylight and
+    /// by what the hand holds as the terrain is: a broken block's bits' (<see cref="Bits"/>).
+    /// </summary>
+    public void Follow(World world, MaterialId material)
+    {
+        if (_lit.Contains(material))
+        {
+            return;
+        }
+
+        _lit.Add(material);
+        if (_daylight >= 0f)
+        {
+            world.SetFloat(material, "daylight", _daylight);
+        }
+
+        world.SetVector(material, "held_light", new Vector4(_heldFire, _heldCold, 0f, 0f));
+    }
+
+    /// <summary>
+    /// Tells everything the terrain's lighting draws how much daylight there is, from 0 at night to 1
+    /// by day (<see cref="Sky.Daylight"/>), which a lamp's light is less of where the sky reaches;
+    /// only as it changes by a fiftieth, or reaches night or day. A material changed is every entity
+    /// drawn with it made again by Bevy (bevy_pbr's check_entities_needing_specialization), the
+    /// terrain's thousands of sections, a few milliseconds each time.
     /// </summary>
     public void Daylight(World world, float daylight)
     {
-        if (MathF.Abs(daylight - _daylight) < 0.004f && (daylight is > 0f and < 1f || daylight == _daylight))
+        if (MathF.Abs(daylight - _daylight) < 0.02f && (daylight is > 0f and < 1f || daylight == _daylight))
         {
             return;
         }
 
         _daylight = daylight;
-        foreach (MaterialId material in (MaterialId[])[Solid, Cutout, Water, Glossy])
+        foreach (MaterialId material in _lit)
         {
             world.SetFloat(material, "daylight", daylight);
+        }
+    }
+
+    /// <summary>
+    /// Lights what the terrain's lighting draws round the eye with what the hand holds: fire's and
+    /// the crystals' light, as levels from 0 to 1 (<see cref="Blocks.LightOf"/>), a level less a block
+    /// away as a lamp put there would but through whatever is between, on the faces turned toward it;
+    /// none to put it out. Where the eye is the shader reads from the view, so only a change of what
+    /// is held changes the materials, as each change is every entity drawn with them made again.
+    /// </summary>
+    public void Held(World world, float fire, float cold)
+    {
+        if (fire == _heldFire && cold == _heldCold)
+        {
+            return;
+        }
+
+        (_heldFire, _heldCold) = (fire, cold);
+        foreach (MaterialId material in _lit)
+        {
+            world.SetVector(material, "held_light", new Vector4(fire, cold, 0f, 0f));
         }
     }
 
@@ -208,48 +263,13 @@ public sealed class BlockAtlas
         ImageId image = world.CreateImage(width, height, atlas);
         world.SetImageSampling(image, new ImageSampling { Filter = ImportFilter.Point, Wrap = ImportWrap.Clamp, MipLevels = MipLevels });
 
-        MaterialSpec solid = MaterialSpec.Default.WithTexture(image.Value);
-        solid.PerceptualRoughness = 1f;
-        solid.Reflectance = 0.15f;
-
-        MaterialSpec cutout = solid;
-        cutout.AlphaMode = (uint)AlphaKind.Mask;
-        cutout.AlphaCutoff = 0.5f;
-        cutout.DoubleSided = 1;
-
-        MaterialSpec water = solid.WithTexture(apart.TryGetValue(Addresses.Blocks.Water.Address, out ImageId flowing) ? flowing.Value : image.Value);
-        water.Alpha = 0.78f;
-        water.AlphaMode = (uint)AlphaKind.Blend;
-        water.DoubleSided = 1;
-        water.PerceptualRoughness = 0.25f;
-        water.Reflectance = 0.4f;
-
-        MaterialSpec glossy = solid;
-        glossy.PerceptualRoughness = 0.25f;
-        glossy.Reflectance = 0.4f;
-
         MaterialSpec crack = MaterialSpec.Default.WithTexture(image.Value);
         crack.Unlit = 1;
         crack.AlphaMode = (uint)AlphaKind.Blend;
 
-        // The terrain itself, on its own shader: Bevy's own surface's settings above are what an item
-        // lying in the world is drawn with (Shaded).
+        ImageId water = apart.TryGetValue(Addresses.Blocks.Water.Address, out ImageId flowing) ? flowing : image;
         ShaderId terrain = world.LoadShader(Shaders.Terrain);
-        MaterialId Terrain(ImageId texture, AlphaKind alpha, bool bothSides, float roughness, float reflectance, float opacity = 1f, ShaderId? runs = null)
-        {
-            ShaderId shader = runs ?? terrain;
-            MaterialId made = world.CreateMaterial(shader);
-            world.SetTexture(made, "blocks", texture);
-            world.SetAlphaMode(made, alpha);
-            world.SetDoubleSided(made, bothSides);
-            world.SetFloat(made, "roughness", roughness);
-            world.SetFloat(made, "reflectance", reflectance);
-            world.SetVector(made, "tint", new Vector4(1f, 1f, 1f, opacity));
-            return made;
-        }
-
         Log.Info($"block atlas: {atlased.Count} textures in {width} by {height}, {apart.Count} apart");
-        MaterialSpec[] specs = [solid, cutout, water, glossy];
         return new BlockAtlas(
             image,
             width,
@@ -257,13 +277,29 @@ public sealed class BlockAtlas
             rects,
             tiles.ToDictionary(tile => tile.Address, tile => tile.Rgba, StringComparer.Ordinal),
             apart,
-            specs,
-            Terrain(image, AlphaKind.Opaque, bothSides: false, roughness: 1f, reflectance: 0.15f),
-            Terrain(image, AlphaKind.Mask, bothSides: true, roughness: 1f, reflectance: 0.15f),
-            Terrain(new ImageId(water.BaseColorTexture), AlphaKind.Blend, bothSides: true, roughness: 0.25f, reflectance: 0.4f, opacity: water.Alpha, runs: world.LoadShader(Shaders.Water)),
-            Terrain(image, AlphaKind.Opaque, bothSides: false, roughness: 0.25f, reflectance: 0.4f),
+            terrain,
+            Made(world, terrain, image, Looks[(int)BlockLayer.Solid]),
+            Made(world, terrain, image, Looks[(int)BlockLayer.Cutout]),
+            Made(world, world.LoadShader(Shaders.Water), water, Looks[(int)BlockLayer.Water]),
+            Made(world, terrain, image, Looks[(int)BlockLayer.Glossy]),
             world.CreateMaterial(crack));
     }
+
+    // A material running `shader` drawing `texture`, looking as `look` says.
+    private static MaterialId Made(World world, ShaderId shader, ImageId texture, Look look)
+    {
+        MaterialId made = world.CreateMaterial(shader);
+        world.SetTexture(made, "blocks", texture);
+        world.SetAlphaMode(made, look.Alpha);
+        world.SetDoubleSided(made, look.BothSides);
+        world.SetFloat(made, "roughness", look.Roughness);
+        world.SetFloat(made, "reflectance", look.Reflectance);
+        world.SetVector(made, "tint", new Vector4(1f, 1f, 1f, look.Opacity));
+        return made;
+    }
+
+    // How a layer's material looks.
+    private readonly record struct Look(AlphaKind Alpha, bool BothSides, float Roughness, float Reflectance, float Opacity = 1f);
 
     /// <summary>A tile into the atlas at (left, top), its edge texels repeated out across its border.</summary>
     private static void Place(byte[] atlas, int width, byte[] tile, int left, int top)

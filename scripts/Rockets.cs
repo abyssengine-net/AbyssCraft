@@ -49,7 +49,7 @@ public static class Rockets
     private static readonly List<Flying> s_flying = [];
     private static readonly List<(ulong Emitter, float Left)> s_fading = [];
     private static MeshId s_mesh;
-    private static MaterialId s_material;
+    private static BlockAtlas? s_atlas;
     private static Archetype? s_archetype;
     private static PrefabId s_smoke;
     private static PrefabId s_fire;
@@ -65,7 +65,7 @@ public static class Rockets
         s_flying.Clear();
         s_fading.Clear();
         s_mesh = world.CreateMesh(Mesher.Item(Blocks.Of(Block.Rocket), atlas, Length).Data);
-        s_material = atlas.Shaded(world, BlockLayer.Cutout, BlockAtlas.ShadeSteps - 1);
+        s_atlas = atlas;
         s_archetype = world.CreateArchetype(world.Transform().Id, world.GlobalTransform().Id);
         s_smoke = world.LoadPrefab(Addresses.Effects.RocketSmoke);
         s_fire = world.LoadPrefab(Addresses.Effects.ExplosionFire);
@@ -87,11 +87,12 @@ public static class Rockets
         SpawnBatch batch = commands.Spawn(archetype, 1);
         batch.GetSpan<Transform>(0)[0] = Placed(at, way);
         ulong rocket = batch.Entities[0];
-        commands.SetMesh(rocket, s_mesh, s_material);
+        MaterialId lit = s_atlas?.Lit(world, BlockLayer.Cutout, new Light(1f, 0f, 0f), glows: false) ?? default;
+        commands.SetMesh(rocket, s_mesh, lit);
         world.Apply(commands);
 
         ulong smoke = world.StateOf(s_smoke) == AssetState.Loaded ? world.Instantiate(s_smoke, Tail(at, way), Quaternion.Identity) : 0;
-        s_flying.Add(new Flying { Rocket = rocket, Smoke = smoke, At = at, Way = way });
+        s_flying.Add(new Flying { Rocket = rocket, Smoke = smoke, At = at, Way = way, Material = lit });
         Sounds.Launched(world, from);
     }
 
@@ -149,6 +150,18 @@ public static class Rockets
 
             flying.At += flying.Way * reach;
             world.WriteTransform(flying.Rocket, Placed(flying.At, flying.Way));
+
+            // Lit as the blocks it flies past are.
+            if (s_atlas is BlockAtlas atlas)
+            {
+                Light light = streamer.LightAt((int)MathF.Floor(flying.At.X), (int)MathF.Floor(flying.At.Y), (int)MathF.Floor(flying.At.Z));
+                MaterialId lit = atlas.Lit(world, BlockLayer.Cutout, light, glows: false);
+                if (lit != flying.Material)
+                {
+                    flying.Material = lit;
+                    (commands ??= world.CreateCommandBuffer()).SetMesh(flying.Rocket, s_mesh, lit);
+                }
+            }
             if (flying.Smoke != 0)
             {
                 Vector3 tail = Tail(flying.At, flying.Way);
@@ -245,7 +258,7 @@ public static class Rockets
             (int x, int y, int z, Block block) = cleared[i];
             if (burst.Add(block))
             {
-                Bits.Burst(world, block, x, y, z, streamer.SkyLightAt(x, y, z));
+                Bits.Burst(world, block, x, y, z, streamer.LightAround(x, y, z));
             }
         }
 
@@ -306,5 +319,6 @@ public static class Rockets
         public Vector3 At;
         public Vector3 Way;
         public float Age;
+        public MaterialId Material;
     }
 }
