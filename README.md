@@ -11,10 +11,7 @@ AbyssEngine can do and to find what the engine still needs.
 | Windows x64 | Builds and plays |
 | Linux x64 | Builds and plays |
 | macOS on Apple Silicon | Builds and plays |
-| Web (WebGL) | Coming soon |
-
-WebGL builds are on their way: AbyssEngine is getting a web target, and AbyssCraft will be built for
-the browser with it.
+| Android | Coming soon |
 
 ## What is in it
 

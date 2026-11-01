@@ -21,6 +21,10 @@ public sealed class Column
     private readonly Block[] _blocks = new Block[Size * Height * Size];
     private readonly short[] _sky = new short[Size * Size];
 
+    // Where each section's blocks that give light are, found when first asked for and again once one
+    // of them is put or taken away; null until then.
+    private readonly int[]?[] _lamps = new int[]?[Sections];
+
     /// <summary>A column of air at column (<paramref name="x"/>, <paramref name="z"/>), each a column's width.</summary>
     public Column(int x, int z)
     {
@@ -52,7 +56,43 @@ public sealed class Column
             int section = y / SectionHeight;
             Filled[section] += (was == Block.Air ? 0 : -1) + (value == Block.Air ? 0 : 1);
             Shining[section] += (Blocks.Shines(was) ? -1 : 0) + (Blocks.Shines(value) ? 1 : 0);
+            if (Blocks.Shines(was) || Blocks.Shines(value))
+            {
+                _lamps[section] = null;
+            }
         }
+    }
+
+    /// <summary>
+    /// Where the blocks of a section that give light are (<see cref="Blocks.Shines"/>), each as
+    /// <c>(y * Size + z) * Size + x</c> in the column, y from its bottom; empty for a section with
+    /// none. Found once and kept until a lamp of it is put or taken away, so lighting a section looks
+    /// at its lamps rather than at every block; what it gives is never changed after, so a worker may
+    /// read it as the column changes.
+    /// </summary>
+    public int[] LampsIn(int section)
+    {
+        if (Shining[section] == 0)
+        {
+            return [];
+        }
+
+        if (_lamps[section] is { } found)
+        {
+            return found;
+        }
+
+        var lamps = new List<int>(Shining[section]);
+        int first = section * SectionHeight * Size * Size;
+        for (int at = first; at < first + (SectionHeight * Size * Size); at++)
+        {
+            if (Blocks.Shines(_blocks[at]))
+            {
+                lamps.Add(at);
+            }
+        }
+
+        return _lamps[section] = [.. lamps];
     }
 
     /// <summary>The highest block that is not air at (x, z), or -1 for none.</summary>
@@ -154,6 +194,7 @@ public sealed class Column
         bytes.CopyTo(System.Runtime.InteropServices.MemoryMarshal.AsBytes(_blocks.AsSpan()));
         Array.Clear(Filled);
         Array.Clear(Shining);
+        Array.Clear(_lamps);
         for (int at = 0; at < _blocks.Length; at++)
         {
             if (_blocks[at] != Block.Air)

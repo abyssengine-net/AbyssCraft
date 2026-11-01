@@ -355,8 +355,8 @@ public sealed class Streamer
     // Where what a block holds up can be: on it, and on its four sides.
     private static readonly (int X, int Y, int Z)[] Held = [(0, 1, 0), (1, 0, 0), (-1, 0, 0), (0, 0, 1), (0, 0, -1)];
 
-    // Whether a lamp may be near enough to (x, y, z) for its light to reach: one in a section of the
-    // nine columns round it within a lamp's reach above or below.
+    // Whether a lamp is near enough to (x, y, z) for its light to reach it or a block beside it: one
+    // fewer steps away, block to block, than the brightest light goes, as light loses a level a step.
     private bool LampsNear(int x, int y, int z)
     {
         (int X, int Z) middle = (FloorDiv(x, Column.Size), FloorDiv(z, Column.Size));
@@ -365,11 +365,17 @@ public sealed class Streamer
         {
             for (int dx = -1; dx <= 1; dx++)
             {
-                if (_columns.TryGetValue((middle.X + dx, middle.Z + dz), out Loaded? near) && near.Data is Column column)
+                if (!_columns.TryGetValue((middle.X + dx, middle.Z + dz), out Loaded? near) || near.Data is not Column column)
                 {
-                    for (int section = low; section <= high; section++)
+                    continue;
+                }
+
+                for (int section = low; section <= high; section++)
+                {
+                    foreach (int at in column.LampsIn(section))
                     {
-                        if (column.Shining[section] > 0)
+                        int lx = (column.X * Column.Size) + (at % Column.Size), lz = (column.Z * Column.Size) + (at / Column.Size % Column.Size), ly = at / (Column.Size * Column.Size);
+                        if (Math.Abs(lx - x) + Math.Abs(ly - y) + Math.Abs(lz - z) <= Blocks.Brightest + 1)
                         {
                             return true;
                         }

@@ -159,36 +159,24 @@ public sealed class SectionLight
                 Column column = _around.Columns[((dz + 1) * 3) + dx + 1];
                 for (int section = from / Column.SectionHeight; section <= to / Column.SectionHeight; section++)
                 {
-                    if (column.Shining[section] == 0)
+                    foreach (int at in column.LampsIn(section))
                     {
-                        continue;
-                    }
-
-                    int top = Math.Min(to, ((section + 1) * Column.SectionHeight) - 1);
-                    for (int y = Math.Max(from, section * Column.SectionHeight); y <= top; y++)
-                    {
-                        for (int z = 0; z < Column.Size; z++)
+                        int x = at % Column.Size, z = at / Column.Size % Column.Size, y = at / (Column.Size * Column.Size);
+                        (int ax, int az) = (x + (dx * Column.Size), z + (dz * Column.Size));
+                        if (y < from || y > to || ax < Low || ax > High || az < Low || az > High)
                         {
-                            for (int x = 0; x < Column.Size; x++)
-                            {
-                                (int ax, int az) = (x + (dx * Column.Size), z + (dz * Column.Size));
-                                Block block = column[x, y, z];
-                                if (ax < Low || ax > High || az < Low || az > High || !Blocks.Shines(block))
-                                {
-                                    continue;
-                                }
+                            continue;
+                        }
 
-                                (int warm, int chill) = Blocks.LightOf(block);
-                                if (warm > 0)
-                                {
-                                    (fire ??= []).Add((ax, y, az, warm));
-                                }
+                        (int warm, int chill) = Blocks.LightOf(column[x, y, z]);
+                        if (warm > 0)
+                        {
+                            (fire ??= []).Add((ax, y, az, warm));
+                        }
 
-                                if (chill > 0)
-                                {
-                                    (cold ??= []).Add((ax, y, az, chill));
-                                }
-                            }
+                        if (chill > 0)
+                        {
+                            (cold ??= []).Add((ax, y, az, chill));
                         }
                     }
                 }
