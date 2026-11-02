@@ -64,6 +64,7 @@ public sealed class Game : IPlugin
         // Built at every Play in the editor, which keeps the statics of the play before: what they hold
         // starts again here, as it does in a game on its own.
         (s_session, s_menu, s_air, s_underwater, Icons, FieldOfView) = (null, false, null, false, null, 70f);
+        Lens.Reset();
         Sea.Clear();
         Inventory.Clear();
         Players.Add(schedule);
@@ -116,6 +117,22 @@ public sealed class Game : IPlugin
                 {
                     world.SetFog(Players.Camera, null);
                 }
+            }
+        });
+
+        // The camera's lens every frame, and at the title a clear day's sky behind the menus; a world
+        // played colors its sky as its day goes (Air).
+        schedule.AddFlow("Lens", async flow =>
+        {
+            while (true)
+            {
+                await flow.NextFrame();
+                if (s_session is null && Players.Camera != 0)
+                {
+                    s_world.SetSky(Players.Camera, Sky.Title);
+                }
+
+                Lens.Step(s_world, s_session?.Streamer);
             }
         });
 
@@ -238,7 +255,7 @@ public sealed class Game : IPlugin
                 (int fire, int cold) = Blocks.LightOf(Hands.Holding);
                 atlas.Held(world, fire / (float)Blocks.Brightest, cold / (float)Blocks.Brightest);
                 s_underwater = Air(world, streamer);
-                Clouds.Step(world, streamer.Terrain.Seed, Sky.Color, s_underwater);
+                Clouds.Step(world, streamer.Terrain.Seed, Sky.Drawn, s_underwater);
             }
 
             Hands.Step(world, streamer);
@@ -325,10 +342,11 @@ public sealed class Game : IPlugin
         return now;
     }
 
-    // The air the camera sees through: the sky's fog in the sky's color now, whole a little before
-    // the nearest edge of the columns drawn, so the world fades out rather than ends; in water, the
-    // water's, close, darker as the light goes, the sky its color too. Told every frame, which writes
-    // nothing while the fog is as told. Whether the eye is under water.
+    // The air the camera sees through: the sky's fog in the color of the sky's horizon now, glowing
+    // toward the sun as the sky does, whole a little before the nearest edge of the columns drawn, so
+    // the world fades into the sky rather than ends; in water, the water's, close, darker as the light
+    // goes, the sky all its color too. Told every frame, which writes nothing while the fog and the sky
+    // are as told. Whether the eye is under water.
     private static bool Air(World world, Streamer streamer)
     {
         Vector3 eye = Players.Eye;
@@ -340,7 +358,11 @@ public sealed class Game : IPlugin
         Vector4 air = under
             ? new Vector4(new Vector3(WaterColor.X, WaterColor.Y, WaterColor.Z) * (0.15f + (0.85f * Sky.Daylight)), 1f)
             : new Vector4(Sky.Color, 1f);
-        world.SetFog(Players.Camera, under ? CameraFog.Linear(air, 0.5f, WaterSight) : CameraFog.Linear(air, edge * 0.6f, edge));
+        Vector3 water = new(air.X, air.Y, air.Z);
+        world.SetFog(Players.Camera, under
+            ? CameraFog.Linear(air, 0.5f, WaterSight)
+            : CameraFog.Linear(air, edge * 0.6f, edge) with { SunColor = Sky.Glow, SunExponent = Sky.GlowExponent });
+        world.SetSky(Players.Camera, under ? CameraSky.Gradient(water, water, water) : Sky.Drawn);
         if (air != s_air)
         {
             world.SetClearColor(air.X, air.Y, air.Z);

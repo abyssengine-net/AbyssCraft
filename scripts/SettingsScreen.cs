@@ -4,8 +4,8 @@ namespace AbyssCraft;
 
 /// <summary>
 /// The settings, <c>ui/settings.ui</c>, from the title or the pause menu: the view distance, the
-/// view's width and the mouse stepped with − and +; VSync, the frame cap and the window clicked
-/// through. Each change applied at once and saved as Done leaves.
+/// view's width and the mouse stepped with − and +; VSync, the frame cap, the window, bloom and the
+/// depth of field clicked through. Each change applied at once and saved as Done leaves.
 /// </summary>
 partial class SettingsScreen
 {
@@ -40,6 +40,10 @@ partial class SettingsScreen
 
     partial void OnWindowClicked() => Change(() => _settings.Fullscreen = !_settings.Fullscreen);
 
+    partial void OnBloomClicked() => Change(() => _settings.Bloom = !_settings.Bloom);
+
+    partial void OnDepthOfFieldClicked() => Change(() => _settings.DepthOfField = !_settings.DepthOfField);
+
     partial void OnDoneClicked()
     {
         Sounds.Clicked();
@@ -70,5 +74,7 @@ partial class SettingsScreen
         VsyncLabel.Text = _settings.VSync ? "VSync: On" : "VSync: Off";
         FrameCapLabel.SetText(_settings.FrameCap == 0 ? "Frame cap: Off" : $"Frame cap: {_settings.FrameCap}");
         WindowLabel.Text = _settings.Fullscreen ? "Window: Fullscreen" : "Window: Windowed";
+        BloomLabel.Text = _settings.Bloom ? "Bloom: On" : "Bloom: Off";
+        DepthOfFieldLabel.Text = _settings.DepthOfField ? "Depth of field: On" : "Depth of field: Off";
     }
 }

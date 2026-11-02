@@ -21,8 +21,10 @@ AbyssEngine can do and to find what the engine still needs.
 - **Water and ice**: the water's ripples drift as it moves, its surface rises and falls with the
   waves, and ice shines in the sun and the moonlight as the water does.
 - **Day and night**: a day lasts twenty minutes. The sun and the moon cross the sky, the stars come
-  out at night, and clouds drift past overhead. The shadows they cast turn a quarter of a degree at a
-  time, so they stand still in between instead of crawling at every frame.
+  out at night, and clouds drift past overhead. The sky deepens from the horizon to straight up,
+  orange low down at dusk, and glows round the sun and, faintly, the moon; the sun shines, a glow
+  spreading round it. The shadows they cast turn a quarter of a degree at a time, so they stand still
+  in between instead of crawling at every frame.
 - **Survival and Creative**: a world is made in either mode, and X switches between them at any
   time. In Survival blocks are dug for, each taking as long as it is hard, and used up as they are
   placed, and you have health. In Creative every block is in the inventory to take, any block breaks
@@ -57,7 +59,9 @@ AbyssEngine can do and to find what the engine still needs.
   and flies apart into bits that are lit like the world around them; a hard fall kicks up bits of
   the ground landed on.
 - **Worlds and settings**: worlds are saved and loaded by name. View distance, field of view, mouse
-  speed, VSync, a frame cap and fullscreen can be changed at any time.
+  speed, VSync, a frame cap and fullscreen can be changed at any time, and so can bloom, the glow
+  round the sun, fire and a bomb's flash, and depth of field, which keeps sharp what the crosshair is
+  on and blurs what is nearer and farther, the focus following it as a camera's does.
 - **A debug screen** (F3): frame rate, position, the block looked at, the world's seed and the
   system it runs on.
 

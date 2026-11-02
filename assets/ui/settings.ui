@@ -334,6 +334,56 @@
       }
     },
     {
+      "id": 72500000000029,
+      "name": "Bloom",
+      "parent": 0,
+      "components": {
+        "Node": {},
+        "Button": {},
+        "UiClasses": {
+          "0": "button"
+        }
+      }
+    },
+    {
+      "id": 72500000000030,
+      "name": "Bloom Label",
+      "parent": 26,
+      "components": {
+        "Text": {
+          "0": "Bloom"
+        },
+        "UiClasses": {
+          "0": "button-label"
+        }
+      }
+    },
+    {
+      "id": 72500000000031,
+      "name": "Depth Of Field",
+      "parent": 0,
+      "components": {
+        "Node": {},
+        "Button": {},
+        "UiClasses": {
+          "0": "button"
+        }
+      }
+    },
+    {
+      "id": 72500000000032,
+      "name": "Depth Of Field Label",
+      "parent": 28,
+      "components": {
+        "Text": {
+          "0": "Depth of field"
+        },
+        "UiClasses": {
+          "0": "button-label"
+        }
+      }
+    },
+    {
       "id": 72500000000027,
       "name": "Done",
       "parent": 0,
@@ -348,7 +398,7 @@
     {
       "id": 72500000000028,
       "name": "Done Label",
-      "parent": 26,
+      "parent": 30,
       "components": {
         "Text": {
           "0": "Done"

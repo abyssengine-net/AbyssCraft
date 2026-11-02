@@ -7,7 +7,7 @@ namespace AbyssCraft;
 /// The clouds: a layer of blocks of cloud twelve blocks across and four deep at height 192, where a
 /// noise of the world's seed says, drifting east at 0.6 blocks a second. White by day, warm at dusk
 /// and a dark grey-blue by night, their tops lightest and their undersides darkest; drawn by the
-/// game's own shader (shaders/clouds.wgsl), which fades them into the sky's color by how far across
+/// game's own shader (shaders/clouds.wgsl), which fades them into the sky behind them by how far across
 /// from the eye they are rather than leaving them to the fog, which at a short view distance would
 /// hide them overhead. A square of them round the eye is meshed again as the eye or the drift takes
 /// it a cloud's width on; they cast no shadow, and are not drawn with the eye under water.
@@ -79,9 +79,9 @@ public static class Clouds
     /// <summary>
     /// A frame of the clouds of the world made from <paramref name="seed"/>: drifted on as long as the
     /// game's clock moved, meshed again round the eye where they have to be, colored for the time of
-    /// day and faded into <paramref name="sky"/>; hidden while <paramref name="under"/> water.
+    /// day and faded into <paramref name="sky"/> where each is seen; hidden while <paramref name="under"/> water.
     /// </summary>
-    public static void Step(World world, int seed, Vector3 sky, bool under)
+    public static void Step(World world, int seed, CameraSky sky, bool under)
     {
         if (s_entity == 0)
         {
@@ -124,8 +124,12 @@ public static class Clouds
             world.SetVector(s_material, "cloud", color);
         }
 
-        world.SetVector(s_material, "sky", new Vector4(Linear(sky.X), Linear(sky.Y), Linear(sky.Z), 1f));
+        world.SetVector(s_material, "sky", new Vector4(Linear(sky.Horizon.X), Linear(sky.Horizon.Y), Linear(sky.Horizon.Z), 1f));
+        world.SetVector(s_material, "top", new Vector4(Linear(sky.Top.X), Linear(sky.Top.Y), Linear(sky.Top.Z), 1f));
         world.SetVector(s_material, "eye", new Vector4(eye.X, eye.Z, FadeFrom, FadeTo));
+        world.SetVector(s_material, "seen", new Vector4(eye.Y, sky.HorizonReach * (MathF.PI / 180f), 0f, 0f));
+        world.SetVector(s_material, "toward", new Vector4(Sky.Toward, sky.SunExponent));
+        world.SetVector(s_material, "glow", new Vector4(Sky.GlowSeen, 0f));
     }
 
     // The clouds of the square of cells whose least corner is `corner`, in the clouds' own space,

@@ -474,7 +474,7 @@ public static class Hands
 
     // Along one axis: which way the ray steps, how far it goes to the first line of the grid, and how
     // far between lines.
-    private static (int Step, float Next, float Each) Axis(float from, float way, int cell)
+    internal static (int Step, float Next, float Each) Axis(float from, float way, int cell)
     {
         if (way == 0f)
         {
