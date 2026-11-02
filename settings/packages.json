@@ -2,11 +2,11 @@
   "abyssPackages": 1,
   "packages": {
     "abyss.physics2d": {
-      "version": "0.14.2",
+      "version": "0.14.3",
       "from": "abyss"
     },
     "abyss.physics3d": {
-      "version": "0.11.0",
+      "version": "0.11.1",
       "from": "abyss"
     }
   }

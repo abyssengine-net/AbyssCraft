@@ -97,6 +97,7 @@ partial class DebugScreen
     private static string Moving() =>
         Players.Flying ? "flying"
         : Players.Swimming ? "swimming"
+        : Players.Climbing ? "climbing"
         : Players.Crouching ? "crouching"
         : Players.Sprinting > 0.5f ? "sprinting"
         : "walking";

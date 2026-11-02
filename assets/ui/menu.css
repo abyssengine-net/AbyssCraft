@@ -122,14 +122,22 @@
     flex-shrink: 0;
 }
 
+/* A world's name, and under it, smaller and greyer, its mode and when it was last played. */
 .button.row-open {
     width: 556px;
-    height: 64px;
+    height: 80px;
+    flex-direction: column;
+    row-gap: 2px;
 }
 
 .button.row-delete {
     width: 132px;
-    height: 64px;
+    height: 80px;
+}
+
+.row-details {
+    font-size: 24px;
+    color: #d2d2d2;
 }
 
 .setting {

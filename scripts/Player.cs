@@ -254,6 +254,9 @@ public static class Players
     /// <summary>Whether the player's body is in water after the last step.</summary>
     public static bool Swimming { get; private set; }
 
+    /// <summary>Whether the player is on a ladder after the last step, not flying.</summary>
+    public static bool Climbing { get; private set; }
+
     /// <summary>How high the eyes are above the feet now: <see cref="EyeHeight"/>, lower while crouching, eased between.</summary>
     public static float EyeLift { get; private set; } = EyeHeight;
 
@@ -444,6 +447,7 @@ public static class Players
                     who.Previous = who.Current;
                     Move(streamer, ref who, who.Velocity * step);
                     Feet = who.Current;
+                    Climbing = !Flying && OnLadder(streamer, who.Current);
                     if (who.Blocked)
                     {
                         s_sprint = false;
@@ -560,6 +564,7 @@ public static class Players
         Looking = false;
         Sprinting = 0f;
         Crouching = false;
+        Climbing = false;
         EyeLift = EyeHeight;
     }
 

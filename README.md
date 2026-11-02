@@ -31,7 +31,8 @@ AbyssEngine can do and to find what the engine still needs.
 - **Health**: ten hearts in Survival. A fall from higher than three blocks hurts, landing in water
   does not; under water your breath runs out after fifteen seconds and then you drown; blasts hurt
   the nearer they are. Unhurt for a few seconds, you heal. When you die, what you carried drops where
-  you fell and you come back on dry land ten to sixteen blocks away.
+  you fell and you come back on dry land ten to sixteen blocks away, or on the nearest shore out at
+  sea.
 - **Moving around**: walk, sprint, jump, crouch (which stops you walking off an edge), swim, and in
   Creative fly.
 - **Building**: dig blocks out, cracking as they go and dropping as items to pick up, and place them,

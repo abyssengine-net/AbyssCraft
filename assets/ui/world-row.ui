@@ -72,6 +72,19 @@
           "0": "button-label"
         }
       }
+    },
+    {
+      "id": 72400000000006,
+      "name": "Details Label",
+      "parent": 1,
+      "components": {
+        "Text": {
+          "0": "Survival"
+        },
+        "UiClasses": {
+          "0": "row-details"
+        }
+      }
     }
   ]
 }

@@ -9,7 +9,8 @@ namespace AbyssCraft;
 /// block further, one in water nothing; a blast takes more the nearer it goes off (<see cref="Blasted"/>);
 /// under water the breath runs out, and then two half hearts go every second. Unhurt for four seconds,
 /// a half heart comes back every three. At none the player dies: what they carried drops where they
-/// fell, and they come back whole on dry land ten to sixteen blocks away. In Creative nothing hurts.
+/// fell, and they come back whole on dry land ten to sixteen blocks away, or the nearest further out
+/// where none is so near, as at sea. In Creative nothing hurts.
 /// </summary>
 public static class Health
 {
@@ -39,6 +40,10 @@ public static class Health
     private const float Void = -48f;
     private const float BackNear = 10f;
     private const float BackFar = 16f;
+
+    // With no dry land so near, how far out it is looked for, a ring this much wider at a time.
+    private const float FarthestBack = 256f;
+    private const float RingStep = 8f;
 
     private static float s_sinceHurt;
     private static float s_healWait;
@@ -171,32 +176,57 @@ public static class Health
         Log.Info($"died at ({fell.X:F0}, {fell.Y:F0}, {fell.Z:F0})");
     }
 
-    // Dry land ten to sixteen blocks from `near` in a way picked at random: a column made, whose top is
-    // no water and no tree; standing in a plant on the ground there. Above `near` itself where none is.
+    // Dry land ten to sixteen blocks from `near` in a way picked at random. None so near, as out at sea,
+    // the nearest further out, a ring at a time, so that a player who drowned is not put back on the
+    // water over where they fell, to sink and drown again. Above `near` itself where none is made.
     private static Vector3 Near(Streamer streamer, Vector3 near)
     {
         for (int tries = 0; tries < 48; tries++)
         {
             float angle = s_random.Range(0f, MathF.Tau);
             float away = s_random.Range(BackNear, BackFar);
-            int x = (int)MathF.Floor(near.X + (MathF.Cos(angle) * away));
-            int z = (int)MathF.Floor(near.Z + (MathF.Sin(angle) * away));
-            int top = streamer.TopAt(x, z);
-            if (top < 0 || top >= Column.Height - 2)
+            if (DryLand(streamer, near, angle, away) is Vector3 land)
             {
-                continue;
+                return land;
             }
+        }
 
-            BlockKind ground = Blocks.Of(streamer.BlockAt(x, top, z));
-            if (ground.Id is Block.Water or Block.Leaves or Block.Log or Block.Cactus or Block.Nuke or Block.DoorTop)
+        for (float away = BackFar + RingStep; away <= FarthestBack; away += RingStep)
+        {
+            // Two blocks or so apart round the ring, starting from a way picked at random.
+            int places = (int)MathF.Ceiling(MathF.Tau * away / 2f);
+            float start = s_random.Range(0f, MathF.Tau);
+            for (int place = 0; place < places; place++)
             {
-                continue;
+                if (DryLand(streamer, near, start + (MathF.Tau * place / places), away) is Vector3 land)
+                {
+                    return land;
+                }
             }
-
-            return new Vector3(x + 0.5f, ground.Solid ? top + 1f : top, z + 0.5f);
         }
 
         return Above(streamer, near);
+    }
+
+    // Where to stand `away` blocks from `near` the way `angle` points, if it is dry land: a column made,
+    // whose top is no water and no tree; standing in a plant on the ground there.
+    private static Vector3? DryLand(Streamer streamer, Vector3 near, float angle, float away)
+    {
+        int x = (int)MathF.Floor(near.X + (MathF.Cos(angle) * away));
+        int z = (int)MathF.Floor(near.Z + (MathF.Sin(angle) * away));
+        int top = streamer.TopAt(x, z);
+        if (top < 0 || top >= Column.Height - 2)
+        {
+            return null;
+        }
+
+        BlockKind ground = Blocks.Of(streamer.BlockAt(x, top, z));
+        if (ground.Id is Block.Water or Block.Leaves or Block.Log or Block.Cactus or Block.Nuke or Block.DoorTop)
+        {
+            return null;
+        }
+
+        return new Vector3(x + 0.5f, ground.Solid ? top + 1f : top, z + 0.5f);
     }
 
     // On top of what is at `near`'s column, or at the world's bottom where nothing is.
