@@ -107,7 +107,7 @@ Each world is in `worlds/<name>`. Played in the editor, the game keeps its saves
 
 ## Building
 
-AbyssCraft needs AbyssEngine 0.1.2, installed with AbyssHub. Open the project from AbyssHub or in
+AbyssCraft needs AbyssEngine 0.1.3, installed with AbyssHub. Open the project from AbyssHub or in
 the editor; the packages it uses, Physics 3D and Physics 2D, are restored from
 `settings/packages.json` as it opens.
 
