@@ -1,4 +1,5 @@
 using System.Collections.Concurrent;
+using System.Diagnostics;
 using System.Numerics;
 using Abyss.Core;
 using Abyss.Physics3D;
@@ -43,6 +44,17 @@ public sealed class Streamer
     private readonly ConcurrentQueue<(Loaded Column, int[] Changes, List<SectionMeshes> Sections)> _meshed = new();
     private readonly ConcurrentQueue<(Loaded Column, int Job, int[] Changes, List<SectionShape> Sections)> _shaped = new();
     private readonly HashSet<(Loaded Column, int Section)> _changed = [];
+
+    // The sea's changes, meshed a frame's share at a time (Remesh): each section once, whether its
+    // collider is made again too, and the order they came in.
+    private readonly Dictionary<(Loaded Column, int Section), bool> _later = [];
+    private readonly Queue<(Loaded Column, int Section)> _laterOrder = new();
+    private readonly MeshScratch _scratch = new();
+    private readonly Column[] _around = new Column[9];
+
+    // How long a frame meshes the sea's sections for, at least one: two milliseconds of a 60 fps
+    // frame's sixteen, a few sections, which keeps up with a flood front of dozens a quarter second.
+    private static readonly TimeSpan LaterShare = TimeSpan.FromMilliseconds(2);
     private readonly List<ulong> _toHide = [];
     private readonly Sight _sight = new();
     private readonly int _workers = Math.Max(1, Environment.ProcessorCount - 2);
@@ -236,9 +248,10 @@ public sealed class Streamer
 
     /// <summary>
     /// Changes the block at a world position, the sections it shows in marked to be meshed again
-    /// this frame; false where no column is generated there, or above or below the world.
+    /// this frame, or where <paramref name="now"/> is false in the frames after, a few a frame, as the
+    /// sea's are; false where no column is generated there, or above or below the world.
     /// </summary>
-    public bool SetBlock(int x, int y, int z, Block block)
+    public bool SetBlock(int x, int y, int z, Block block, bool now = true)
     {
         if ((uint)y >= Column.Height)
         {
@@ -253,6 +266,9 @@ public sealed class Streamer
 
         Block was = column[x - (at.X * Column.Size), y, z - (at.Z * Column.Size)];
         column[x - (at.X * Column.Size), y, z - (at.Z * Column.Size)] = block;
+
+        // A collider is made of solid blocks alone: water flooding air leaves it as it was.
+        bool shapes = Blocks.Of(was).Solid != Blocks.Of(block).Solid;
         loaded.Edited = true;
         (int skyWas, int skyNow) = column.SkyChanged(x - (at.X * Column.Size), y, z - (at.Z * Column.Size));
 
@@ -272,15 +288,16 @@ public sealed class Streamer
                 {
                     if ((uint)(y + dy) < Column.Height)
                     {
-                        _changed.Add((near, (y + dy) / Column.SectionHeight));
+                        Mark(near, (y + dy) / Column.SectionHeight, now, shapes);
                     }
                 }
             }
         }
 
-        // A lamp put down or taken away, or anything put or taken where a lamp's light may reach: the
-        // lamps' light changed as far round as it goes.
-        if (Blocks.Shines(was) || Blocks.Shines(block) || LampsNear(x, y, z))
+        // A lamp put down or taken away, or where a lamp's light may reach, a block it stops at put or
+        // taken: the lamps' light changed as far round as it goes. It stops at opaque blocks alone, so
+        // one of those for another, or air for water, leaves it as it was.
+        if (Blocks.Shines(was) || Blocks.Shines(block) || (Blocks.Of(was).Opaque != Blocks.Of(block).Opaque && LampsNear(x, y, z)))
         {
             int reach = Blocks.Brightest + 1;
             for (int cz = FloorDiv(z - reach, Column.Size); cz <= FloorDiv(z + reach, Column.Size); cz++)
@@ -291,7 +308,7 @@ public sealed class Streamer
                     {
                         for (int section = Math.Max(0, y - reach) / Column.SectionHeight; section <= Math.Min(Column.Height - 1, y + reach) / Column.SectionHeight; section++)
                         {
-                            _changed.Add((near, section));
+                            Mark(near, section, now, shape: false);
                         }
                     }
                 }
@@ -313,7 +330,7 @@ public sealed class Streamer
                     {
                         for (int section = from / Column.SectionHeight; section <= to / Column.SectionHeight; section++)
                         {
-                            _changed.Add((near, section));
+                            Mark(near, section, now, shape: false);
                         }
                     }
                 }
@@ -464,10 +481,29 @@ public sealed class Streamer
         }
     }
 
-    // The column and its eight neighbors, each generated, or null while one is not.
-    private Column[]? Neighbors((int X, int Z) at)
+    // A section to mesh again: this frame, or among the sea's, its collider too where `shape`.
+    private void Mark(Loaded column, int section, bool now, bool shape)
     {
-        var around = new Column[9];
+        if (now)
+        {
+            _changed.Add((column, section));
+        }
+        else if (_later.TryGetValue((column, section), out bool shaped))
+        {
+            _later[(column, section)] = shaped || shape;
+        }
+        else
+        {
+            _later[(column, section)] = shape;
+            _laterOrder.Enqueue((column, section));
+        }
+    }
+
+    // The column and its eight neighbors, each generated, or null while one is not; in `into`, where
+    // given, rather than a new array.
+    private Column[]? Neighbors((int X, int Z) at, Column[]? into = null)
+    {
+        Column[] around = into ?? new Column[9];
         for (int dz = -1; dz <= 1; dz++)
         {
             for (int dx = -1; dx <= 1; dx++)
@@ -485,32 +521,60 @@ public sealed class Streamer
     }
 
     // Each section changed meshed again here and now, on the engine's thread: one section is well
-    // under a millisecond, and the change shows the frame it was made.
+    // under a millisecond, and the change shows the frame it was made. Then the sea's, oldest first,
+    // until this frame's share of time is spent: a flood front meshes dozens of sections a step, and
+    // all of them in one frame was a frame that long. The sea moves a quarter of a second apart, so
+    // what waits a frame or two for its turn is not seen to.
     private bool Remesh(CommandBuffer commands)
     {
-        if (_changed.Count == 0)
+        if (_changed.Count == 0 && _laterOrder.Count == 0)
         {
             return false;
         }
 
         foreach ((Loaded column, int section) in _changed)
         {
-            if (column.Dropped || Neighbors((column.X, column.Z)) is not Column[] around)
+            _later.Remove((column, section));
+            Redraw(column, section, collides: true, commands);
+        }
+
+        _changed.Clear();
+
+        long start = Stopwatch.GetTimestamp();
+        while (_laterOrder.TryDequeue(out (Loaded Column, int Section) next))
+        {
+            // Gone already where a change of the player's meshed it this frame.
+            if (!_later.Remove(next, out bool shapes))
             {
                 continue;
             }
 
-            column.Changes[section]++;
-            var neighborhood = new Neighborhood(around);
-            Put(column, Mesher.MeshSection(neighborhood, _atlas, section), commands);
-            if (column.Collides)
+            Redraw(next.Column, next.Section, shapes, commands);
+            if (Stopwatch.GetElapsedTime(start) >= LaterShare)
             {
-                Collide(column, Mesher.Shape(neighborhood, section), commands);
+                break;
             }
         }
 
-        _changed.Clear();
         return true;
+    }
+
+    // One section meshed again, in the kept scratch, and drawn; its collider made again too where
+    // `collides` and its column has colliders.
+    private void Redraw(Loaded column, int section, bool collides, CommandBuffer commands)
+    {
+        if (column.Dropped || Neighbors((column.X, column.Z), _around) is not Column[] around)
+        {
+            return;
+        }
+
+        column.Changes[section]++;
+        var neighborhood = new Neighborhood(around);
+        Put(column, Mesher.MeshSection(neighborhood, _atlas, section, _scratch), commands);
+        if (collides && column.Collides)
+        {
+            Collide(column, Mesher.Shape(neighborhood, section, _scratch), commands);
+        }
     }
 
     // Finished columns' meshes made into entities, or into the ones they had; a section changed
@@ -791,6 +855,8 @@ public sealed class Streamer
         _world.Apply(commands);
         _columns.Clear();
         _changed.Clear();
+        _later.Clear();
+        _laterOrder.Clear();
         Sections = 0;
     }
 

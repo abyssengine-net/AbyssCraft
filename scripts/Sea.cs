@@ -48,7 +48,8 @@ public static class Sea
         (s_now, s_next) = (s_next, s_now);
         foreach ((int x, int y, int z) in s_now)
         {
-            if (Floods(streamer, x, y, z) && streamer.SetBlock(x, y, z, Block.Water))
+            // Drawn a few sections a frame (Streamer.Remesh): the flood itself is in the blocks at once.
+            if (Floods(streamer, x, y, z) && streamer.SetBlock(x, y, z, Block.Water, now: false))
             {
                 Opened(x + 1, y, z);
                 Opened(x - 1, y, z);

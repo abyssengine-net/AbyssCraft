@@ -69,19 +69,33 @@ public sealed class SectionLight
 
     private static readonly (int X, int Z)[] Ways = [(1, 0), (-1, 0), (0, 1), (0, -1)];
 
-    private readonly Neighborhood _around;
-    private readonly int _bottom;
     private readonly float[] _light = new float[Side * Side * Side];
+    private readonly List<(int X, int Y, int Z, int Level)> _fireLamps = [];
+    private readonly List<(int X, int Y, int Z, int Level)> _coldLamps = [];
+    private readonly Queue<(int X, int Y, int Z)> _queue = new();
+    private Neighborhood _around;
+    private int _bottom;
+    private byte[]? _fireRoom;
+    private byte[]? _coldRoom;
     private byte[]? _fire;
     private byte[]? _cold;
     private bool _flooded;
 
     /// <summary>The light of the section of <paramref name="around"/>'s middle column whose lowest block is at <paramref name="bottom"/>.</summary>
-    public SectionLight(Neighborhood around, int bottom)
+    public SectionLight(Neighborhood around, int bottom) => Reset(around, bottom);
+
+    /// <summary>
+    /// Takes the light of another section, keeping the room the last one's took: what meshing one
+    /// section after another on a thread does, so it makes no garbage.
+    /// </summary>
+    public void Reset(Neighborhood around, int bottom)
     {
         _around = around;
         _bottom = bottom;
         _light.AsSpan().Fill(-1f);
+        _fire = null;
+        _cold = null;
+        _flooded = false;
     }
 
     /// <summary>The light at (x, y, z) of the middle column's space, x and z from -1 to 16 and y from a block below the section to a block above it.</summary>
@@ -151,7 +165,8 @@ public sealed class SectionLight
 
         _flooded = true;
         int from = Math.Max(0, _bottom + Low), to = Math.Min(Column.Height - 1, _bottom + High);
-        List<(int X, int Y, int Z, int Level)>? fire = null, cold = null;
+        _fireLamps.Clear();
+        _coldLamps.Clear();
         for (int dz = -1; dz <= 1; dz++)
         {
             for (int dx = -1; dx <= 1; dx++)
@@ -171,27 +186,30 @@ public sealed class SectionLight
                         (int warm, int chill) = Blocks.LightOf(column[x, y, z]);
                         if (warm > 0)
                         {
-                            (fire ??= []).Add((ax, y, az, warm));
+                            _fireLamps.Add((ax, y, az, warm));
                         }
 
                         if (chill > 0)
                         {
-                            (cold ??= []).Add((ax, y, az, chill));
+                            _coldLamps.Add((ax, y, az, chill));
                         }
                     }
                 }
             }
         }
 
-        _fire = fire is null ? null : Spread(fire);
-        _cold = cold is null ? null : Spread(cold);
+        _fire = _fireLamps.Count == 0 ? null : Spread(_fireLamps, ref _fireRoom);
+        _cold = _coldLamps.Count == 0 ? null : Spread(_coldLamps, ref _coldRoom);
     }
 
-    // The light of the lamps given, from each, a level less a step into each cell that is not opaque.
-    private byte[] Spread(List<(int X, int Y, int Z, int Level)> lamps)
+    // The light of the lamps given, from each, a level less a step into each cell that is not opaque;
+    // in `room`, made the first time and cleared each time after, as it is 46 cubed and far from free.
+    private byte[] Spread(List<(int X, int Y, int Z, int Level)> lamps, ref byte[]? room)
     {
-        byte[] levels = new byte[Box * Box * Box];
-        var queue = new Queue<(int X, int Y, int Z)>();
+        byte[] levels = room ??= new byte[Box * Box * Box];
+        Array.Clear(levels);
+        Queue<(int X, int Y, int Z)> queue = _queue;
+        queue.Clear();
         foreach ((int x, int y, int z, int level) in lamps)
         {
             int cell = Cell(x, y, z);
@@ -312,6 +330,13 @@ public sealed class MeshBuilder
     /// <summary>Whether it has nothing to draw.</summary>
     public bool IsEmpty => Indices == 0;
 
+    /// <summary>Forgets what it gathered and keeps the room it grew to, to gather another mesh in.</summary>
+    public void Clear()
+    {
+        Vertices = 0;
+        Indices = 0;
+    }
+
     /// <summary>What it gathered, as the engine takes a mesh.</summary>
     public MeshData Data => new()
     {
@@ -415,6 +440,13 @@ public sealed class ShapeBuilder
     /// <summary>Quads gathered.</summary>
     public int Quads => _indices.Count / 6;
 
+    /// <summary>Forgets what it gathered and keeps the room it grew to, to gather another mesh in.</summary>
+    public void Clear()
+    {
+        _positions.Clear();
+        _indices.Clear();
+    }
+
     /// <summary>What it gathered, as the engine takes a mesh.</summary>
     public MeshData Data => new()
     {
@@ -437,14 +469,11 @@ public sealed class ShapeBuilder
             _positions.Add(corners[i]);
         }
 
-        if (facing >= 0f)
-        {
-            _indices.AddRange([first, first + 1, first + 2, first, first + 2, first + 3]);
-        }
-        else
-        {
-            _indices.AddRange([first, first + 2, first + 1, first, first + 3, first + 2]);
-        }
+        // As a span: a list's own AddRange takes the six as a new array each quad.
+        ReadOnlySpan<uint> triangles = facing >= 0f
+            ? [first, first + 1, first + 2, first, first + 2, first + 3]
+            : [first, first + 2, first + 1, first, first + 3, first + 2];
+        _indices.AddRange(triangles);
     }
 }
 
@@ -460,6 +489,36 @@ public sealed record SectionMeshes(int Section, MeshBuilder?[] Layers, ulong Ope
 /// <param name="Collision">The faces of its solid blocks toward what is not solid, merged.</param>
 /// <param name="Shape">That mesh as the physics engine takes it, worked out where it was made.</param>
 public sealed record SectionShape(int Section, ShapeBuilder? Collision, MeshShape3D? Shape);
+
+/// <summary>
+/// What meshing sections one after another on one thread gathers into and keeps — the light, a
+/// builder a layer and the collider's — so that meshing a section again makes no garbage: the sea
+/// flooding a shore meshes dozens of sections a step, and every one made new filled the heap with
+/// what the collector then had to stop the game for. What <see cref="Mesher.MeshSection"/> and
+/// <see cref="Mesher.Shape"/> hand back out of it holds until the next section is meshed with it:
+/// drawn or made into a collider at once, never kept.
+/// </summary>
+public sealed class MeshScratch
+{
+    private readonly MeshBuilder?[] _builders = new MeshBuilder?[Blocks.Layers];
+
+    /// <summary>The light of the section being meshed.</summary>
+    public SectionLight Light { get; } = new(default, 0);
+
+    /// <summary>The section's meshes, one a layer, as <see cref="SectionMeshes.Layers"/> hands them on.</summary>
+    public MeshBuilder?[] Layers { get; } = new MeshBuilder?[Blocks.Layers];
+
+    /// <summary>The section's collider's mesh.</summary>
+    public ShapeBuilder Collision { get; } = new();
+
+    /// <summary>The builder kept for <paramref name="layer"/>, emptied.</summary>
+    public MeshBuilder Builder(int layer)
+    {
+        MeshBuilder builder = _builders[layer] ??= new MeshBuilder();
+        builder.Clear();
+        return builder;
+    }
+}
 
 /// <summary>
 /// Makes a column's meshes: for every block, the faces that show — beside air, water, glass or
@@ -538,21 +597,25 @@ public static class Mesher
         return sections;
     }
 
-    /// <summary>One section's meshes, its blocks' corners relative to the section's own corner.</summary>
-    public static SectionMeshes MeshSection(Neighborhood around, BlockAtlas atlas, int section)
+    /// <summary>
+    /// One section's meshes, its blocks' corners relative to the section's own corner; gathered into
+    /// <paramref name="scratch"/> where one is given, and good until it meshes the next section.
+    /// </summary>
+    public static SectionMeshes MeshSection(Neighborhood around, BlockAtlas atlas, int section, MeshScratch? scratch = null)
     {
-        var layers = new MeshBuilder?[Blocks.Layers];
+        MeshBuilder?[] layers = scratch?.Layers ?? new MeshBuilder?[Blocks.Layers];
+        Array.Clear(layers);
         if (around.Middle.Filled[section] == 0)
         {
             // Nothing to draw, but a lamp's light may fill its air, where things fly.
-            return new SectionMeshes(section, layers, Openings.All, new SectionLight(around, section * Column.SectionHeight).Lamps());
+            return new SectionMeshes(section, layers, Openings.All, LightOf(scratch, around, section * Column.SectionHeight).Lamps());
         }
 
         Span<float> corners = stackalloc float[12];
         Span<float> uvs = stackalloc float[8];
         Span<uint> colors = stackalloc uint[4];
         int bottom = section * Column.SectionHeight;
-        var light = new SectionLight(around, bottom);
+        SectionLight light = LightOf(scratch, around, bottom);
         for (int y = bottom; y < bottom + Column.SectionHeight; y++)
         {
             for (int z = 0; z < Column.Size; z++)
@@ -572,7 +635,7 @@ public static class Mesher
                         continue;
                     }
 
-                    MeshBuilder into = layers[(int)kind.Layer] ??= new MeshBuilder();
+                    MeshBuilder into = layers[(int)kind.Layer] ??= scratch?.Builder((int)kind.Layer) ?? new MeshBuilder();
                     int localY = y - bottom;
                     if (kind.Shape == BlockShape.Cross)
                     {
@@ -636,11 +699,26 @@ public static class Mesher
         return new SectionMeshes(section, layers, Openings.Of(around.Middle, section), light.Lamps());
     }
 
-    /// <summary>A section's collider: its <see cref="Collision"/> mesh, and the shape the physics engine makes of it, worked out here.</summary>
-    public static SectionShape Shape(Neighborhood around, int section)
+    /// <summary>
+    /// A section's collider: its <see cref="Collision"/> mesh, and the shape the physics engine makes
+    /// of it, worked out here; the mesh gathered into <paramref name="scratch"/> where one is given.
+    /// </summary>
+    public static SectionShape Shape(Neighborhood around, int section, MeshScratch? scratch = null)
     {
-        ShapeBuilder? collision = Collision(around, section);
+        ShapeBuilder? collision = Collision(around, section, scratch?.Collision);
         return new SectionShape(section, collision, collision is null ? null : MeshShape3D.Prepare(collision.Data));
+    }
+
+    // A section's light: the scratch's, taken over, where there is one.
+    private static SectionLight LightOf(MeshScratch? scratch, Neighborhood around, int bottom)
+    {
+        if (scratch is null)
+        {
+            return new SectionLight(around, bottom);
+        }
+
+        scratch.Light.Reset(around, bottom);
+        return scratch.Light;
     }
 
     // A face's corners: from its base, across, then up, then back; the tops of water lowered.
@@ -716,15 +794,17 @@ public static class Mesher
     /// A section's collision mesh: every face of a solid block toward one that is not — air, water, a
     /// plant — merged, plane by plane, into the fewest rectangles (greedy meshing). Nothing is drawn
     /// with it, so textures and shading do not keep faces apart: a flat floor of 16 by 16 is one quad.
+    /// Gathered into <paramref name="reuse"/>, emptied first, where one is given.
     /// </summary>
-    public static ShapeBuilder? Collision(Neighborhood around, int section)
+    public static ShapeBuilder? Collision(Neighborhood around, int section, ShapeBuilder? reuse = null)
     {
         if (around.Middle.Filled[section] == 0)
         {
             return null;
         }
 
-        var into = new ShapeBuilder();
+        ShapeBuilder into = reuse ?? new ShapeBuilder();
+        into.Clear();
         Span<bool> mask = stackalloc bool[Column.Size * Column.Size];
         Span<float> corners = stackalloc float[12];
         int bottom = section * Column.SectionHeight;
