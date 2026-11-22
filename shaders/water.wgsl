@@ -3,13 +3,13 @@
 // corners on the surface move — a water block's top with none on it, a little under its block's
 // top (Mesher.WaterTop) — and each by where it is, so the faces round a pool still meet. Blended
 // and drawn from both sides; its shadow, Bevy's, stays where the still water is.
-#import bevy_pbr::{
-    forward_io::{Vertex, VertexOutput, FragmentOutput},
+import bevy_pbr::render::{
+    forward_io::{Vertex, VertexOutput, FragmentOutput, decompress_vertex},
     mesh_functions,
     mesh_view_bindings::globals,
     view_transformations::position_world_to_clip,
-}
-#import abysscraft::lighting::{Lighting, lit}
+};
+import package::lighting::{Lighting, lit};
 
 struct Params {
     tint: vec4<f32>, // = 1, 1, 1, 1
@@ -23,9 +23,9 @@ struct Params {
     held_light: vec4<f32>, // = 0, 0, 0, 0
 }
 
-@group(#{MATERIAL_BIND_GROUP}) @binding(0) var<uniform> params: Params;
-@group(#{MATERIAL_BIND_GROUP}) @binding(1) var blocks: texture_2d<f32>;
-@group(#{MATERIAL_BIND_GROUP}) @binding(2) var blocks_sampler: sampler;
+@group(constants::MATERIAL_BIND_GROUP) @binding(0) var<uniform> params: Params;
+@group(constants::MATERIAL_BIND_GROUP) @binding(1) var blocks: texture_2d<f32>;
+@group(constants::MATERIAL_BIND_GROUP) @binding(2) var blocks_sampler: sampler;
 
 // How far up its block the surface is: Mesher.WaterTop.
 const SURFACE: f32 = 0.875;
@@ -44,7 +44,9 @@ fn waves(at: vec2<f32>) -> vec3<f32> {
 }
 
 @vertex
-fn vertex(vertex: Vertex) -> VertexOutput {
+fn vertex(packed: Vertex) -> VertexOutput {
+    // Its corners as Bevy's own mesh shader reads them, which it may have packed small.
+    let vertex = decompress_vertex(packed, packed.instance_index);
     var out: VertexOutput;
     let world_from_local = mesh_functions::get_world_from_local(vertex.instance_index);
     var at = mesh_functions::mesh_position_local_to_world(world_from_local, vec4(vertex.position, 1.0));
@@ -61,30 +63,24 @@ fn vertex(vertex: Vertex) -> VertexOutput {
     out.world_position = at;
     out.position = position_world_to_clip(at.xyz);
     out.world_normal = normal;
-#ifdef VERTEX_UVS_A
+    @if(VERTEX_UVS_A)
     out.uv = vertex.uv;
-#endif
-#ifdef VERTEX_COLORS
+    @if(VERTEX_COLORS)
     out.color = vertex.color;
-#endif
-#ifdef VERTEX_OUTPUT_INSTANCE_INDEX
+    @if(VERTEX_OUTPUT_INSTANCE_INDEX)
     out.instance_index = vertex.instance_index;
-#endif
     return out;
 }
 
 @fragment
 fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> FragmentOutput {
     var color = params.tint;
-#ifdef VERTEX_UVS_A
+    @if(VERTEX_UVS_A)
     color *= textureSample(blocks, blocks_sampler, in.uv);
-#endif
 
-#ifdef VERTEX_COLORS
-    let light = in.color;
-#else
-    let light = vec4(1.0, 0.0, 0.0, 1.0);
-#endif
+    var light = vec4(1.0, 0.0, 0.0, 1.0);
+    @if(VERTEX_COLORS)
+    light = in.color;
 
     var out: FragmentOutput;
     let lighting = Lighting(

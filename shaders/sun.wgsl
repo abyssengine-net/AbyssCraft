@@ -2,7 +2,7 @@
 // edge a deeper gold. Drawn its color whatever the lights are, `shine` times brighter than white so
 // the camera's bloom spreads a glow round it, and never fogged, as the sky behind it is not: it is
 // drawn past where the fog is whole.
-#import bevy_pbr::forward_io::VertexOutput
+import bevy_pbr::render::forward_io::VertexOutput;
 
 struct Params {
     core: vec4<f32>, // = 1, 0.98, 0.84, 1
@@ -12,27 +12,27 @@ struct Params {
     shine: f32, // = 1
 }
 
-@group(#{MATERIAL_BIND_GROUP}) @binding(0) var<uniform> params: Params;
+@group(constants::MATERIAL_BIND_GROUP) @binding(0) var<uniform> params: Params;
 
 @fragment
 fn fragment(in: VertexOutput) -> @location(0) vec4<f32> {
     var color = params.core;
-#ifdef VERTEX_UVS_A
-    let last = params.pixels - 1.0;
-    let cell = min(floor(in.uv * params.pixels), vec2(last));
+    @if(VERTEX_UVS_A) {
+        let last = params.pixels - 1.0;
+        let cell = min(floor(in.uv * params.pixels), vec2(last));
 
-    // How many pixels in from the nearest edge, across and up: a corner pixel is in from neither.
-    let inward = min(cell, vec2(last) - cell);
-    if (inward.x + inward.y < 1.0) {
-        discard;
-    }
+        // How many pixels in from the nearest edge, across and up: a corner pixel is in from neither.
+        let inward = min(cell, vec2(last) - cell);
+        if (inward.x + inward.y < 1.0) {
+            discard;
+        }
 
-    let depth = min(inward.x, inward.y);
-    if (depth < 1.0) {
-        color = params.rim;
-    } else if (depth < 2.0) {
-        color = params.middle;
+        let depth = min(inward.x, inward.y);
+        if (depth < 1.0) {
+            color = params.rim;
+        } else if (depth < 2.0) {
+            color = params.middle;
+        }
     }
-#endif
     return vec4(color.rgb * params.shine, color.a);
 }

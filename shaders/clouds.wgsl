@@ -3,7 +3,7 @@
 // they are seen at every view distance and still go into the sky at the horizon: the sky's color
 // where they are seen, its horizon's blended into its top's by how high they are and its glow round
 // the sun, as the camera's sky draws them. Drawn their color whatever the lights are.
-#import bevy_pbr::forward_io::VertexOutput
+import bevy_pbr::render::forward_io::VertexOutput;
 
 struct Params {
     cloud: vec4<f32>, // = 1, 1, 1, 1
@@ -15,15 +15,13 @@ struct Params {
     glow: vec4<f32>, // = 0, 0, 0, 0
 }
 
-@group(#{MATERIAL_BIND_GROUP}) @binding(0) var<uniform> params: Params;
+@group(constants::MATERIAL_BIND_GROUP) @binding(0) var<uniform> params: Params;
 
 @fragment
 fn fragment(in: VertexOutput) -> @location(0) vec4<f32> {
-#ifdef VERTEX_COLORS
-    let shade = in.color.r;
-#else
-    let shade = 1.0;
-#endif
+    var shade = 1.0;
+    @if(VERTEX_COLORS)
+    shade = in.color.r;
     // eye: where the eye is across (x, z), then how far across the fading starts and where it is
     // whole; seen: the eye's height, and how far above the horizon its color reaches, in radians;
     // toward: which way the light the sky glows round is, and how tight; glow: the glow straight at it.

@@ -2,12 +2,12 @@
 // their corners say (lighting.wgsl), times `light`; an item lying or flying, a mesh whose corners
 // are all lit whole, is lit by its material's `light` alone, and a block's bits by their color.
 // Leaves' and glass's material is cut out, and its shadow with it, by the prepass fragment at the end.
-#ifdef PREPASS_PIPELINE
-#import bevy_pbr::prepass_io::{VertexOutput, FragmentOutput}
-#else
-#import bevy_pbr::forward_io::{VertexOutput, FragmentOutput}
-#import abysscraft::lighting::{Lighting, lit}
-#endif
+@if(PREPASS_PIPELINE)
+import bevy_pbr::prepass::io::{VertexOutput, FragmentOutput};
+@else
+import bevy_pbr::render::forward_io::{VertexOutput, FragmentOutput};
+@if(!PREPASS_PIPELINE)
+import package::lighting::{Lighting, lit};
 
 struct Params {
     tint: vec4<f32>, // = 1, 1, 1, 1
@@ -21,34 +21,30 @@ struct Params {
     held_light: vec4<f32>, // = 0, 0, 0, 0
 }
 
-@group(#{MATERIAL_BIND_GROUP}) @binding(0) var<uniform> params: Params;
-@group(#{MATERIAL_BIND_GROUP}) @binding(1) var blocks: texture_2d<f32>;
-@group(#{MATERIAL_BIND_GROUP}) @binding(2) var blocks_sampler: sampler;
+@group(constants::MATERIAL_BIND_GROUP) @binding(0) var<uniform> params: Params;
+@group(constants::MATERIAL_BIND_GROUP) @binding(1) var blocks: texture_2d<f32>;
+@group(constants::MATERIAL_BIND_GROUP) @binding(2) var blocks_sampler: sampler;
 
 // Its color where a pixel is: the block's texture, tinted.
 fn surface_color(in: VertexOutput) -> vec4<f32> {
     var color = params.tint;
-#ifdef VERTEX_UVS_A
+    @if(VERTEX_UVS_A)
     color *= textureSample(blocks, blocks_sampler, in.uv);
-#endif
     return color;
 }
 
-#ifndef PREPASS_PIPELINE
+@if(!PREPASS_PIPELINE)
 @fragment
 fn fragment(in: VertexOutput) -> FragmentOutput {
     let color = surface_color(in);
-#ifdef MAY_DISCARD
+    @if(MAY_DISCARD)
     if color.a < params.cutoff {
         discard;
     }
-#endif
 
-#ifdef VERTEX_COLORS
-    let light = in.color * params.light;
-#else
-    let light = vec4(1.0, 0.0, 0.0, 1.0) * params.light;
-#endif
+    var light = vec4(1.0, 0.0, 0.0, 1.0) * params.light;
+    @if(VERTEX_COLORS)
+    light = in.color * params.light;
 
     var out: FragmentOutput;
     let lighting = Lighting(
@@ -67,9 +63,9 @@ fn fragment(in: VertexOutput) -> FragmentOutput {
     out.color = vec4(lit(in, true, color, light, lighting).rgb, 1.0);
     return out;
 }
-#else
+
 // Leaves' and glass's depth and shadow: what their texture leaves out left out here too.
-#ifdef PREPASS_FRAGMENT
+@if(PREPASS_PIPELINE && PREPASS_FRAGMENT)
 @fragment
 fn fragment(in: VertexOutput) -> FragmentOutput {
     if surface_color(in).a < params.cutoff {
@@ -77,20 +73,17 @@ fn fragment(in: VertexOutput) -> FragmentOutput {
     }
 
     var out: FragmentOutput;
-#ifdef NORMAL_PREPASS
+    @if(NORMAL_PREPASS)
     out.normal = vec4(in.world_normal * 0.5 + vec3(0.5), 1.0);
-#endif
-#ifdef UNCLIPPED_DEPTH_ORTHO_EMULATION
+    @if(UNCLIPPED_DEPTH_ORTHO_EMULATION)
     out.frag_depth = in.unclipped_depth;
-#endif
     return out;
 }
-#else
+
+@if(PREPASS_PIPELINE && !PREPASS_FRAGMENT)
 @fragment
 fn fragment(in: VertexOutput) {
     if surface_color(in).a < params.cutoff {
         discard;
     }
 }
-#endif
-#endif
