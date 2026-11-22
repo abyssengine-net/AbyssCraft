@@ -1,5 +1,5 @@
 {
-  "abyssScene": 9,
+  "abyssScene": 14,
   "ui": {
     "class": "DebugScreen"
   },
@@ -10,9 +10,7 @@
       "name": "Screen",
       "components": {
         "Node": {},
-        "UiClasses": {
-          "0": "debug"
-        },
+        "UiClasses": "debug",
         "UiStyleSheets": {
           "sheets": [
             {
@@ -28,12 +26,8 @@
       "name": "Left",
       "parent": 0,
       "components": {
-        "Text": {
-          "0": ""
-        },
-        "UiClasses": {
-          "0": "lines"
-        }
+        "Text": "",
+        "UiClasses": "lines"
       }
     },
     {
@@ -41,12 +35,8 @@
       "name": "Right",
       "parent": 0,
       "components": {
-        "Text": {
-          "0": ""
-        },
-        "UiClasses": {
-          "0": "lines right"
-        }
+        "Text": "",
+        "UiClasses": "lines right"
       }
     }
   ]

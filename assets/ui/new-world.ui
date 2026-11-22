@@ -1,5 +1,5 @@
 {
-  "abyssScene": 9,
+  "abyssScene": 14,
   "ui": {
     "class": "NewWorldScreen"
   },
@@ -10,9 +10,7 @@
       "name": "Screen",
       "components": {
         "Node": {},
-        "UiClasses": {
-          "0": "screen"
-        },
+        "UiClasses": "screen",
         "UiStyleSheets": {
           "sheets": [
             {
@@ -28,12 +26,8 @@
       "name": "Title",
       "parent": 0,
       "components": {
-        "Text": {
-          "0": "New World"
-        },
-        "UiClasses": {
-          "0": "title small"
-        }
+        "Text": "New World",
+        "UiClasses": "title small"
       }
     },
     {
@@ -41,12 +35,8 @@
       "name": "Name Caption",
       "parent": 0,
       "components": {
-        "Text": {
-          "0": "World name"
-        },
-        "UiClasses": {
-          "0": "caption"
-        }
+        "Text": "World name",
+        "UiClasses": "caption"
       }
     },
     {
@@ -59,9 +49,7 @@
           "max_characters": 32,
           "value": "New World"
         },
-        "UiClasses": {
-          "0": "field"
-        }
+        "UiClasses": "field"
       }
     },
     {
@@ -69,12 +57,8 @@
       "name": "Seed Caption",
       "parent": 0,
       "components": {
-        "Text": {
-          "0": "Seed: blank for a random one"
-        },
-        "UiClasses": {
-          "0": "caption"
-        }
+        "Text": "Seed: blank for a random one",
+        "UiClasses": "caption"
       }
     },
     {
@@ -87,9 +71,7 @@
           "max_characters": 32,
           "value": ""
         },
-        "UiClasses": {
-          "0": "field"
-        }
+        "UiClasses": "field"
       }
     },
     {
@@ -99,9 +81,7 @@
       "components": {
         "Node": {},
         "Button": {},
-        "UiClasses": {
-          "0": "button mode"
-        }
+        "UiClasses": "button mode"
       }
     },
     {
@@ -109,12 +89,8 @@
       "name": "Game Mode Label",
       "parent": 6,
       "components": {
-        "Text": {
-          "0": "Game Mode: Survival"
-        },
-        "UiClasses": {
-          "0": "button-label"
-        }
+        "Text": "Game Mode: Survival",
+        "UiClasses": "button-label"
       }
     },
     {
@@ -123,9 +99,7 @@
       "parent": 0,
       "components": {
         "Node": {},
-        "UiClasses": {
-          "0": "pair"
-        }
+        "UiClasses": "pair"
       }
     },
     {
@@ -135,9 +109,7 @@
       "components": {
         "Node": {},
         "Button": {},
-        "UiClasses": {
-          "0": "button half"
-        }
+        "UiClasses": "button half"
       }
     },
     {
@@ -145,12 +117,8 @@
       "name": "Create Label",
       "parent": 9,
       "components": {
-        "Text": {
-          "0": "Create World"
-        },
-        "UiClasses": {
-          "0": "button-label"
-        }
+        "Text": "Create World",
+        "UiClasses": "button-label"
       }
     },
     {
@@ -160,9 +128,7 @@
       "components": {
         "Node": {},
         "Button": {},
-        "UiClasses": {
-          "0": "button half"
-        }
+        "UiClasses": "button half"
       }
     },
     {
@@ -170,12 +136,8 @@
       "name": "Back Label",
       "parent": 11,
       "components": {
-        "Text": {
-          "0": "Back"
-        },
-        "UiClasses": {
-          "0": "button-label"
-        }
+        "Text": "Back",
+        "UiClasses": "button-label"
       }
     }
   ]

@@ -1,5 +1,5 @@
 {
-  "abyssScene": 9,
+  "abyssScene": 14,
   "ui": {
     "class": "WorldsScreen"
   },
@@ -10,9 +10,7 @@
       "name": "Screen",
       "components": {
         "Node": {},
-        "UiClasses": {
-          "0": "screen"
-        },
+        "UiClasses": "screen",
         "UiStyleSheets": {
           "sheets": [
             {
@@ -28,12 +26,8 @@
       "name": "Title",
       "parent": 0,
       "components": {
-        "Text": {
-          "0": "Load World"
-        },
-        "UiClasses": {
-          "0": "title small"
-        }
+        "Text": "Load World",
+        "UiClasses": "title small"
       }
     },
     {
@@ -45,9 +39,7 @@
           "overflow.y": "Scroll"
         },
         "ScrollArea": {},
-        "UiClasses": {
-          "0": "list"
-        }
+        "UiClasses": "list"
       }
     },
     {
@@ -55,12 +47,8 @@
       "name": "Empty",
       "parent": 0,
       "components": {
-        "Text": {
-          "0": "No worlds saved yet: New World makes one."
-        },
-        "UiClasses": {
-          "0": "caption center"
-        }
+        "Text": "No worlds saved yet: New World makes one.",
+        "UiClasses": "caption center"
       }
     },
     {
@@ -70,9 +58,7 @@
       "components": {
         "Node": {},
         "Button": {},
-        "UiClasses": {
-          "0": "button"
-        }
+        "UiClasses": "button"
       }
     },
     {
@@ -80,12 +66,8 @@
       "name": "Back Label",
       "parent": 4,
       "components": {
-        "Text": {
-          "0": "Back"
-        },
-        "UiClasses": {
-          "0": "button-label"
-        }
+        "Text": "Back",
+        "UiClasses": "button-label"
       }
     }
   ]

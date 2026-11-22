@@ -1,5 +1,5 @@
 {
-  "abyssScene": 9,
+  "abyssScene": 14,
   "assets": [],
   "entities": [
     {
@@ -9,7 +9,7 @@
         "translation.y": 120
       },
       "components": {
-        "Player": {}
+        "AbyssCraft.Player": {}
       }
     },
     {
@@ -29,7 +29,7 @@
           "": "Off"
         },
         "AudioListener": {},
-        "PlayerEyes": {},
+        "AbyssCraft.PlayerEyes": {},
         "AmbientLight": {
           "brightness": 500
         },
@@ -56,7 +56,7 @@
           "illuminance": 2000,
           "shadow_maps_enabled": 1
         },
-        "Sun": {}
+        "AbyssCraft.Sun": {}
       }
     }
   ]

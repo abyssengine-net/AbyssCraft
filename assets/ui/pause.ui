@@ -1,5 +1,5 @@
 {
-  "abyssScene": 9,
+  "abyssScene": 14,
   "ui": {
     "class": "PauseMenu"
   },
@@ -10,9 +10,7 @@
       "name": "Screen",
       "components": {
         "Node": {},
-        "UiClasses": {
-          "0": "screen dim"
-        },
+        "UiClasses": "screen dim",
         "UiStyleSheets": {
           "sheets": [
             {
@@ -28,12 +26,8 @@
       "name": "Title",
       "parent": 0,
       "components": {
-        "Text": {
-          "0": "Paused"
-        },
-        "UiClasses": {
-          "0": "title small"
-        }
+        "Text": "Paused",
+        "UiClasses": "title small"
       }
     },
     {
@@ -42,9 +36,7 @@
       "parent": 0,
       "components": {
         "Node": {},
-        "UiClasses": {
-          "0": "buttons"
-        }
+        "UiClasses": "buttons"
       }
     },
     {
@@ -54,9 +46,7 @@
       "components": {
         "Node": {},
         "Button": {},
-        "UiClasses": {
-          "0": "button"
-        }
+        "UiClasses": "button"
       }
     },
     {
@@ -64,12 +54,8 @@
       "name": "Resume Label",
       "parent": 3,
       "components": {
-        "Text": {
-          "0": "Back to Game"
-        },
-        "UiClasses": {
-          "0": "button-label"
-        }
+        "Text": "Back to Game",
+        "UiClasses": "button-label"
       }
     },
     {
@@ -79,9 +65,7 @@
       "components": {
         "Node": {},
         "Button": {},
-        "UiClasses": {
-          "0": "button"
-        }
+        "UiClasses": "button"
       }
     },
     {
@@ -89,12 +73,8 @@
       "name": "Settings Label",
       "parent": 5,
       "components": {
-        "Text": {
-          "0": "Settings"
-        },
-        "UiClasses": {
-          "0": "button-label"
-        }
+        "Text": "Settings",
+        "UiClasses": "button-label"
       }
     },
     {
@@ -104,9 +84,7 @@
       "components": {
         "Node": {},
         "Button": {},
-        "UiClasses": {
-          "0": "button"
-        }
+        "UiClasses": "button"
       }
     },
     {
@@ -114,12 +92,8 @@
       "name": "Quit Label",
       "parent": 7,
       "components": {
-        "Text": {
-          "0": "Save and Quit to Title"
-        },
-        "UiClasses": {
-          "0": "button-label"
-        }
+        "Text": "Save and Quit to Title",
+        "UiClasses": "button-label"
       }
     }
   ]

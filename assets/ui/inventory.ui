@@ -1,5 +1,5 @@
 {
-  "abyssScene": 9,
+  "abyssScene": 14,
   "ui": {
     "class": "InventoryScreen"
   },
@@ -19,9 +19,7 @@
           "justify_content": "Center",
           "align_items": "Center"
         },
-        "UiClasses": {
-          "0": "screen"
-        },
+        "UiClasses": "screen",
         "UiStyleSheets": {
           "sheets": [
             {
@@ -38,9 +36,7 @@
       "parent": 0,
       "components": {
         "Node": {},
-        "UiClasses": {
-          "0": "panel"
-        }
+        "UiClasses": "panel"
       }
     },
     {
@@ -48,12 +44,8 @@
       "name": "Title",
       "parent": 1,
       "components": {
-        "Text": {
-          "0": "Inventory"
-        },
-        "UiClasses": {
-          "0": "title"
-        }
+        "Text": "Inventory",
+        "UiClasses": "title"
       }
     },
     {
@@ -62,9 +54,7 @@
       "parent": 1,
       "components": {
         "Node": {},
-        "UiClasses": {
-          "0": "grid"
-        }
+        "UiClasses": "grid"
       }
     },
     {
@@ -73,9 +63,7 @@
       "parent": 1,
       "components": {
         "Node": {},
-        "UiClasses": {
-          "0": "grid belt"
-        }
+        "UiClasses": "grid belt"
       }
     },
     {
@@ -84,9 +72,7 @@
       "parent": 0,
       "components": {
         "Node": {},
-        "UiClasses": {
-          "0": "carried"
-        }
+        "UiClasses": "carried"
       }
     },
     {
@@ -95,9 +81,7 @@
       "parent": 5,
       "components": {
         "Node": {},
-        "UiClasses": {
-          "0": "carried-icon"
-        }
+        "UiClasses": "carried-icon"
       }
     },
     {
@@ -105,12 +89,8 @@
       "name": "Carried Count",
       "parent": 5,
       "components": {
-        "Text": {
-          "0": ""
-        },
-        "UiClasses": {
-          "0": "carried-count"
-        }
+        "Text": "",
+        "UiClasses": "carried-count"
       }
     }
   ]

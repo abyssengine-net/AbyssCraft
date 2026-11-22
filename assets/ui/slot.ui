@@ -1,5 +1,5 @@
 {
-  "abyssScene": 9,
+  "abyssScene": 14,
   "ui": {
     "class": "SlotView"
   },
@@ -11,9 +11,7 @@
       "components": {
         "Node": {},
         "Button": {},
-        "UiClasses": {
-          "0": "slot"
-        },
+        "UiClasses": "slot",
         "UiStyleSheets": {
           "sheets": [
             {
@@ -30,9 +28,7 @@
       "parent": 0,
       "components": {
         "Node": {},
-        "UiClasses": {
-          "0": "icon"
-        }
+        "UiClasses": "icon"
       }
     },
     {
@@ -40,12 +36,8 @@
       "name": "Count",
       "parent": 0,
       "components": {
-        "Text": {
-          "0": ""
-        },
-        "UiClasses": {
-          "0": "count"
-        }
+        "Text": "",
+        "UiClasses": "count"
       }
     }
   ]

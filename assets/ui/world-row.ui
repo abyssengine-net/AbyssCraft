@@ -1,5 +1,5 @@
 {
-  "abyssScene": 9,
+  "abyssScene": 14,
   "ui": {
     "class": "WorldRow"
   },
@@ -10,9 +10,7 @@
       "name": "Row",
       "components": {
         "Node": {},
-        "UiClasses": {
-          "0": "row"
-        },
+        "UiClasses": "row",
         "UiStyleSheets": {
           "sheets": [
             {
@@ -30,9 +28,7 @@
       "components": {
         "Node": {},
         "Button": {},
-        "UiClasses": {
-          "0": "button row-open"
-        }
+        "UiClasses": "button row-open"
       }
     },
     {
@@ -40,12 +36,8 @@
       "name": "Open Label",
       "parent": 1,
       "components": {
-        "Text": {
-          "0": "World"
-        },
-        "UiClasses": {
-          "0": "button-label"
-        }
+        "Text": "World",
+        "UiClasses": "button-label"
       }
     },
     {
@@ -55,9 +47,7 @@
       "components": {
         "Node": {},
         "Button": {},
-        "UiClasses": {
-          "0": "button row-delete"
-        }
+        "UiClasses": "button row-delete"
       }
     },
     {
@@ -65,12 +55,8 @@
       "name": "Delete Label",
       "parent": 3,
       "components": {
-        "Text": {
-          "0": "Delete"
-        },
-        "UiClasses": {
-          "0": "button-label"
-        }
+        "Text": "Delete",
+        "UiClasses": "button-label"
       }
     },
     {
@@ -78,12 +64,8 @@
       "name": "Details Label",
       "parent": 1,
       "components": {
-        "Text": {
-          "0": "Survival"
-        },
-        "UiClasses": {
-          "0": "row-details"
-        }
+        "Text": "Survival",
+        "UiClasses": "row-details"
       }
     }
   ]

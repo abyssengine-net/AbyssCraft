@@ -1,5 +1,5 @@
 {
-  "abyssScene": 9,
+  "abyssScene": 14,
   "ui": {
     "class": "Hud"
   },
@@ -35,9 +35,7 @@
       "parent": 0,
       "components": {
         "Node": {},
-        "UiClasses": {
-          "0": "hurt hidden"
-        }
+        "UiClasses": "hurt hidden"
       }
     },
     {
@@ -46,9 +44,7 @@
       "parent": 0,
       "components": {
         "Node": {},
-        "UiClasses": {
-          "0": "flash hidden"
-        }
+        "UiClasses": "flash hidden"
       }
     },
     {
@@ -86,9 +82,7 @@
             "Px": 2.0
           }
         },
-        "UiClasses": {
-          "0": "crosshair-bar"
-        }
+        "UiClasses": "crosshair-bar"
       }
     },
     {
@@ -111,9 +105,7 @@
             "Px": 18.0
           }
         },
-        "UiClasses": {
-          "0": "crosshair-bar"
-        }
+        "UiClasses": "crosshair-bar"
       }
     },
     {
@@ -122,9 +114,7 @@
       "parent": 0,
       "components": {
         "Node": {},
-        "UiClasses": {
-          "0": "hotbar"
-        }
+        "UiClasses": "hotbar"
       }
     },
     {
@@ -133,9 +123,7 @@
       "parent": 0,
       "components": {
         "Node": {},
-        "UiClasses": {
-          "0": "status"
-        }
+        "UiClasses": "status"
       }
     },
     {
@@ -144,9 +132,7 @@
       "parent": 7,
       "components": {
         "Node": {},
-        "UiClasses": {
-          "0": "bars"
-        }
+        "UiClasses": "bars"
       }
     },
     {
@@ -155,9 +141,7 @@
       "parent": 8,
       "components": {
         "Node": {},
-        "UiClasses": {
-          "0": "hearts"
-        }
+        "UiClasses": "hearts"
       }
     },
     {
@@ -166,9 +150,7 @@
       "parent": 9,
       "components": {
         "Node": {},
-        "UiClasses": {
-          "0": "heart"
-        }
+        "UiClasses": "heart"
       }
     },
     {
@@ -177,9 +159,7 @@
       "parent": 9,
       "components": {
         "Node": {},
-        "UiClasses": {
-          "0": "heart"
-        }
+        "UiClasses": "heart"
       }
     },
     {
@@ -188,9 +168,7 @@
       "parent": 9,
       "components": {
         "Node": {},
-        "UiClasses": {
-          "0": "heart"
-        }
+        "UiClasses": "heart"
       }
     },
     {
@@ -199,9 +177,7 @@
       "parent": 9,
       "components": {
         "Node": {},
-        "UiClasses": {
-          "0": "heart"
-        }
+        "UiClasses": "heart"
       }
     },
     {
@@ -210,9 +186,7 @@
       "parent": 9,
       "components": {
         "Node": {},
-        "UiClasses": {
-          "0": "heart"
-        }
+        "UiClasses": "heart"
       }
     },
     {
@@ -221,9 +195,7 @@
       "parent": 9,
       "components": {
         "Node": {},
-        "UiClasses": {
-          "0": "heart"
-        }
+        "UiClasses": "heart"
       }
     },
     {
@@ -232,9 +204,7 @@
       "parent": 9,
       "components": {
         "Node": {},
-        "UiClasses": {
-          "0": "heart"
-        }
+        "UiClasses": "heart"
       }
     },
     {
@@ -243,9 +213,7 @@
       "parent": 9,
       "components": {
         "Node": {},
-        "UiClasses": {
-          "0": "heart"
-        }
+        "UiClasses": "heart"
       }
     },
     {
@@ -254,9 +222,7 @@
       "parent": 9,
       "components": {
         "Node": {},
-        "UiClasses": {
-          "0": "heart"
-        }
+        "UiClasses": "heart"
       }
     },
     {
@@ -265,9 +231,7 @@
       "parent": 9,
       "components": {
         "Node": {},
-        "UiClasses": {
-          "0": "heart"
-        }
+        "UiClasses": "heart"
       }
     },
     {
@@ -276,9 +240,7 @@
       "parent": 8,
       "components": {
         "Node": {},
-        "UiClasses": {
-          "0": "bubbles"
-        }
+        "UiClasses": "bubbles"
       }
     },
     {
@@ -287,9 +249,7 @@
       "parent": 20,
       "components": {
         "Node": {},
-        "UiClasses": {
-          "0": "bubble"
-        }
+        "UiClasses": "bubble"
       }
     },
     {
@@ -298,9 +258,7 @@
       "parent": 20,
       "components": {
         "Node": {},
-        "UiClasses": {
-          "0": "bubble"
-        }
+        "UiClasses": "bubble"
       }
     },
     {
@@ -309,9 +267,7 @@
       "parent": 20,
       "components": {
         "Node": {},
-        "UiClasses": {
-          "0": "bubble"
-        }
+        "UiClasses": "bubble"
       }
     },
     {
@@ -320,9 +276,7 @@
       "parent": 20,
       "components": {
         "Node": {},
-        "UiClasses": {
-          "0": "bubble"
-        }
+        "UiClasses": "bubble"
       }
     },
     {
@@ -331,9 +285,7 @@
       "parent": 20,
       "components": {
         "Node": {},
-        "UiClasses": {
-          "0": "bubble"
-        }
+        "UiClasses": "bubble"
       }
     },
     {
@@ -342,9 +294,7 @@
       "parent": 20,
       "components": {
         "Node": {},
-        "UiClasses": {
-          "0": "bubble"
-        }
+        "UiClasses": "bubble"
       }
     },
     {
@@ -353,9 +303,7 @@
       "parent": 20,
       "components": {
         "Node": {},
-        "UiClasses": {
-          "0": "bubble"
-        }
+        "UiClasses": "bubble"
       }
     },
     {
@@ -364,9 +312,7 @@
       "parent": 20,
       "components": {
         "Node": {},
-        "UiClasses": {
-          "0": "bubble"
-        }
+        "UiClasses": "bubble"
       }
     },
     {
@@ -375,9 +321,7 @@
       "parent": 20,
       "components": {
         "Node": {},
-        "UiClasses": {
-          "0": "bubble"
-        }
+        "UiClasses": "bubble"
       }
     },
     {
@@ -386,9 +330,7 @@
       "parent": 20,
       "components": {
         "Node": {},
-        "UiClasses": {
-          "0": "bubble"
-        }
+        "UiClasses": "bubble"
       }
     },
     {
@@ -397,9 +339,7 @@
       "parent": 0,
       "components": {
         "Node": {},
-        "UiClasses": {
-          "0": "notice-row hidden"
-        }
+        "UiClasses": "notice-row hidden"
       }
     },
     {
@@ -407,12 +347,8 @@
       "name": "Notice",
       "parent": 31,
       "components": {
-        "Text": {
-          "0": ""
-        },
-        "UiClasses": {
-          "0": "notice"
-        }
+        "Text": "",
+        "UiClasses": "notice"
       }
     }
   ]

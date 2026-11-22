@@ -1,5 +1,5 @@
 {
-  "abyssScene": 9,
+  "abyssScene": 14,
   "ui": {
     "class": "MainMenu"
   },
@@ -10,9 +10,7 @@
       "name": "Screen",
       "components": {
         "Node": {},
-        "UiClasses": {
-          "0": "screen"
-        },
+        "UiClasses": "screen",
         "UiStyleSheets": {
           "sheets": [
             {
@@ -28,12 +26,8 @@
       "name": "Title",
       "parent": 0,
       "components": {
-        "Text": {
-          "0": "AbyssCraft"
-        },
-        "UiClasses": {
-          "0": "title"
-        }
+        "Text": "AbyssCraft",
+        "UiClasses": "title"
       }
     },
     {
@@ -41,12 +35,8 @@
       "name": "Version",
       "parent": 0,
       "components": {
-        "Text": {
-          "0": ""
-        },
-        "UiClasses": {
-          "0": "version"
-        }
+        "Text": "",
+        "UiClasses": "version"
       }
     },
     {
@@ -55,9 +45,7 @@
       "parent": 0,
       "components": {
         "Node": {},
-        "UiClasses": {
-          "0": "buttons"
-        }
+        "UiClasses": "buttons"
       }
     },
     {
@@ -67,9 +55,7 @@
       "components": {
         "Node": {},
         "Button": {},
-        "UiClasses": {
-          "0": "button"
-        }
+        "UiClasses": "button"
       }
     },
     {
@@ -77,12 +63,8 @@
       "name": "Play Label",
       "parent": 4,
       "components": {
-        "Text": {
-          "0": "New World"
-        },
-        "UiClasses": {
-          "0": "button-label"
-        }
+        "Text": "New World",
+        "UiClasses": "button-label"
       }
     },
     {
@@ -92,9 +74,7 @@
       "components": {
         "Node": {},
         "Button": {},
-        "UiClasses": {
-          "0": "button"
-        }
+        "UiClasses": "button"
       }
     },
     {
@@ -102,12 +82,8 @@
       "name": "Load Label",
       "parent": 6,
       "components": {
-        "Text": {
-          "0": "Load World"
-        },
-        "UiClasses": {
-          "0": "button-label"
-        }
+        "Text": "Load World",
+        "UiClasses": "button-label"
       }
     },
     {
@@ -117,9 +93,7 @@
       "components": {
         "Node": {},
         "Button": {},
-        "UiClasses": {
-          "0": "button"
-        }
+        "UiClasses": "button"
       }
     },
     {
@@ -127,12 +101,8 @@
       "name": "Settings Label",
       "parent": 8,
       "components": {
-        "Text": {
-          "0": "Settings"
-        },
-        "UiClasses": {
-          "0": "button-label"
-        }
+        "Text": "Settings",
+        "UiClasses": "button-label"
       }
     },
     {
@@ -142,9 +112,7 @@
       "components": {
         "Node": {},
         "Button": {},
-        "UiClasses": {
-          "0": "button"
-        }
+        "UiClasses": "button"
       }
     },
     {
@@ -152,12 +120,8 @@
       "name": "Exit Label",
       "parent": 10,
       "components": {
-        "Text": {
-          "0": "Exit"
-        },
-        "UiClasses": {
-          "0": "button-label"
-        }
+        "Text": "Exit",
+        "UiClasses": "button-label"
       }
     }
   ]
