@@ -1,0 +1,14 @@
+{
+    "files.associations": {
+        "*.scene": "json",
+        "*.prefab": "json",
+        "*.ui": "json",
+        "*.anim": "json",
+        "*.controller": "json",
+        "*.mat": "json",
+        "*.asset": "json",
+        "*.strings": "json",
+        "*.localized": "json",
+        "*.abyss": "json"
+    }
+}

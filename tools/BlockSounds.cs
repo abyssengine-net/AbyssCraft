@@ -76,7 +76,7 @@ for (int i = 0; i < sounds.Count; i++)
     {
         File.WriteAllText(sidecar, $$"""
             {
-              "version": 3,
+              "version": 1,
               "guid": "{{Guid.NewGuid():N}}",
               "address": "sounds/{{name}}.wav",
               "labels": [

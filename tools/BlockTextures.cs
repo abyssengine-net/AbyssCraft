@@ -85,7 +85,7 @@ foreach ((string name, Func<Rgba[]> draw) in tiles.Concat(cracks))
     {
         File.WriteAllText(sidecar, $$"""
             {
-              "version": 3,
+              "version": 1,
               "guid": "{{Guid.NewGuid():N}}",
               "import": {
                 "filter": "point",
@@ -127,7 +127,7 @@ foreach ((string name, int frames, Func<int, Rgba[]> draw) in strips)
     {
         File.WriteAllText(sidecar, $$"""
             {
-              "version": 3,
+              "version": 1,
               "guid": "{{Guid.NewGuid():N}}",
               "import": {
                 "filter": "point",
@@ -168,7 +168,7 @@ foreach ((string name, _) in tiles)
     string texture = sidecar.RootElement.GetProperty("guid").GetString()!;
     File.WriteAllText(material, $$"""
         {
-          "abyssMaterial": 2,
+          "abyssMaterial": 1,
           "ids": {
             "blocks": "{{texture}}",
             "shader": "{{terrain}}"
@@ -193,7 +193,7 @@ foreach ((string name, _) in tiles)
 
     File.WriteAllText(material + ".abyss", $$"""
         {
-          "version": 3,
+          "version": 1,
           "guid": "{{Guid.NewGuid():N}}",
           "address": "effects/bits/{{name}}.mat",
           "labels": [
@@ -218,7 +218,7 @@ if (force || !File.Exists(icon))
     {
         File.WriteAllText(icon + ".abyss", $$"""
             {
-              "version": 3,
+              "version": 1,
               "guid": "{{Guid.NewGuid():N}}"
             }
 
