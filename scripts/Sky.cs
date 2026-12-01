@@ -262,7 +262,7 @@ public static class Sky
                 s_lightTurn = lightTurn;
                 float angle = lightTurn * MathF.Tau;
                 Quaternion shining = Facing(-Vector3.Normalize(new Vector3(MathF.Cos(angle), MathF.Sin(angle), sunUp ? Lean : -Lean)));
-                world.WriteTransform(s_light, Transform.Identity with { RotationX = shining.X, RotationY = shining.Y, RotationZ = shining.Z, RotationW = shining.W });
+                world.WriteTransform(s_light, Transform.Identity with { Rotation = shining });
             }
 
             Vector3 color = sunUp ? Vector3.Lerp(LowSun, HighSun, SmoothStep(0f, 0.45f, high)) : MoonLight;
@@ -315,16 +315,9 @@ public static class Sky
         float size = 2f * s_sizes.Distance * MathF.Tan(s_sizes.Degrees * (MathF.PI / 360f));
         world.WriteTransform(disc, new Transform
         {
-            TranslationX = at.X,
-            TranslationY = at.Y,
-            TranslationZ = at.Z,
-            RotationX = facing.X,
-            RotationY = facing.Y,
-            RotationZ = facing.Z,
-            RotationW = facing.W,
-            ScaleX = size,
-            ScaleY = size,
-            ScaleZ = 1f,
+            Translation = at,
+            Rotation = facing,
+            Scale = new Vector3(size, size, 1f),
         });
     }
 
@@ -375,16 +368,9 @@ public static class Sky
         float radius = s_sizes.Distance * 0.9f;
         world.WriteTransform(s_stars, new Transform
         {
-            TranslationX = eye.X,
-            TranslationY = eye.Y,
-            TranslationZ = eye.Z,
-            RotationX = spun.X,
-            RotationY = spun.Y,
-            RotationZ = spun.Z,
-            RotationW = spun.W,
-            ScaleX = radius,
-            ScaleY = radius,
-            ScaleZ = radius,
+            Translation = eye,
+            Rotation = spun,
+            Scale = new Vector3(radius),
         });
     }
 

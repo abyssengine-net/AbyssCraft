@@ -1,5 +1,4 @@
 using System.Numerics;
-using System.Runtime.Intrinsics;
 using Abyss.Core;
 
 namespace AbyssCraft;
@@ -232,8 +231,8 @@ public static class Doors
         float swung = door.Turned * door.Turned * (3f - (2f * door.Turned));
         (float x, float z) = Turn(0.5f - (Thick / 2f), 0.5f - (Thick / 2f), yaw);
         Quaternion turned = Quaternion.CreateFromAxisAngle(Vector3.UnitY, yaw - (MathF.PI / 2f * swung));
-        Transform placed = Transform.Identity with { TranslationX = door.X + 0.5f + x, TranslationY = door.Y, TranslationZ = door.Z + 0.5f + z };
-        placed.Rotation = Vector128.Create(turned.X, turned.Y, turned.Z, turned.W);
+        Transform placed = Transform.Identity with { Translation = new Vector3(door.X + 0.5f + x, door.Y, door.Z + 0.5f + z) };
+        placed.Rotation = turned;
         return placed;
     }
 

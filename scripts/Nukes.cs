@@ -231,7 +231,7 @@ public static class Nukes
         {
             commands ??= world.CreateCommandBuffer();
             SpawnBatch batch = commands.Spawn(archetype, 1);
-            batch.GetSpan<Transform>(0)[0] = Transform.Identity with { TranslationX = bomb.X, TranslationY = bomb.Y, TranslationZ = bomb.Z };
+            batch.GetSpan<Transform>(0)[0] = Transform.Identity with { Translation = new Vector3(bomb.X, bomb.Y, bomb.Z) };
             bomb.Entity = batch.Entities[0];
             commands.SetMesh(bomb.Entity, s_shell, wanted);
             bomb.Shown = wanted;
@@ -418,7 +418,7 @@ public static class Nukes
                 emitters[slot] = world.Instantiate(prefab, at, Quaternion.Identity);
             }
 
-            world.WriteTransform(emitters[slot], Transform.Identity with { TranslationX = at.X, TranslationY = at.Y, TranslationZ = at.Z });
+            world.WriteTransform(emitters[slot], Transform.Identity with { Translation = at });
             int now = Math.Min(each, count);
             world.Particles.Emit(emitters[slot], now);
             count -= now;

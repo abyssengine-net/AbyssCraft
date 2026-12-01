@@ -109,7 +109,7 @@ public static class Bits
             s_emitters[side.Address] = emitter;
         }
 
-        world.WriteTransform(emitter, Transform.Identity with { TranslationX = middle.X, TranslationY = middle.Y, TranslationZ = middle.Z });
+        world.WriteTransform(emitter, Transform.Identity with { Translation = middle });
 
         // Linear, as the shader reads a face's light out of its corners' colors.
         Vector4 lit = light.Color(Blocks.Glows(block));

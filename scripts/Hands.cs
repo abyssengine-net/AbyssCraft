@@ -121,7 +121,7 @@ public static class Hands
         Looked = Players.Looking ? Cast(streamer, Players.Eye, Players.Facing, Reach) : null;
         if (Looked is Target looked)
         {
-            world.WriteTransform(s_outline, Transform.Identity with { TranslationX = looked.X, TranslationY = looked.Y, TranslationZ = looked.Z });
+            world.WriteTransform(s_outline, Transform.Identity with { Translation = new Vector3(looked.X, looked.Y, looked.Z) });
         }
 
         if (s_shown != Looked.HasValue)
@@ -218,7 +218,7 @@ public static class Hands
             : -1;
         if (stage >= 0 && s_dug is { } at)
         {
-            world.WriteTransform(s_crack, Transform.Identity with { TranslationX = at.X, TranslationY = at.Y, TranslationZ = at.Z });
+            world.WriteTransform(s_crack, Transform.Identity with { Translation = new Vector3(at.X, at.Y, at.Z) });
         }
 
         if (stage == s_stageShown)

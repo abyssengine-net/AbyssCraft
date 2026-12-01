@@ -767,9 +767,7 @@ public sealed class Streamer
         SpawnBatch batch = commands.Spawn(archetype, 1);
         batch.GetSpan<Transform>(0)[0] = Transform.Identity with
         {
-            TranslationX = column.X * Column.Size,
-            TranslationY = section * Column.SectionHeight,
-            TranslationZ = column.Z * Column.Size,
+            Translation = new Vector3(column.X * Column.Size, section * Column.SectionHeight, column.Z * Column.Size),
         };
         return batch.Entities[0];
     }

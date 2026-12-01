@@ -1,5 +1,4 @@
 using System.Numerics;
-using System.Runtime.Intrinsics;
 using Abyss.Core;
 
 namespace AbyssCraft;
@@ -226,7 +225,7 @@ public static class Drops
 
         CommandBuffer commands = world.CreateCommandBuffer();
         SpawnBatch batch = commands.Spawn(archetype, 1);
-        batch.GetSpan<Transform>(0)[0] = Transform.Identity with { TranslationX = at.X, TranslationY = at.Y, TranslationZ = at.Z };
+        batch.GetSpan<Transform>(0)[0] = Transform.Identity with { Translation = at };
         ulong entity = batch.Entities[0];
         MaterialId lit = atlas.Lit(world, kind.Layer, new Light(1f, 0f, 0f), Blocks.Glows(block));
         commands.SetMesh(entity, mesh, lit);
@@ -398,8 +397,8 @@ public static class Drops
     {
         float bob = 0.06f + (0.05f * MathF.Sin(drop.Age * 2.4f));
         float angle = drop.Turn + (drop.Age * 1.3f);
-        Transform placed = Transform.Identity with { TranslationX = drop.At.X, TranslationY = drop.At.Y + bob, TranslationZ = drop.At.Z };
-        placed.Rotation = Vector128.Create(0f, MathF.Sin(angle / 2f), 0f, MathF.Cos(angle / 2f));
+        Transform placed = Transform.Identity with { Translation = drop.At + new Vector3(0f, bob, 0f) };
+        placed.Rotation = Quaternion.CreateFromAxisAngle(Vector3.UnitY, angle);
         world.WriteTransform(drop.Entity, placed);
 
         (int x, int y, int z) = Cell(drop.At);

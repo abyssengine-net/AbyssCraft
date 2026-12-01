@@ -310,7 +310,7 @@ public static class Players
                     head.Pitch = Math.Clamp(head.Pitch + (look.Y * Sensitivity), -89f, 89f);
                     (Yaw, Pitch) = (head.Yaw, head.Pitch);
                     Quaternion turned = Quaternion.CreateFromYawPitchRoll(head.Yaw * (MathF.PI / 180f), head.Pitch * (MathF.PI / 180f), 0f);
-                    (transforms[i].RotationX, transforms[i].RotationY, transforms[i].RotationZ, transforms[i].RotationW) = (turned.X, turned.Y, turned.Z, turned.W);
+                    transforms[i].Rotation = turned;
                     transforms[i].TranslationY = EyeLift;
                     Facing = Vector3.Transform(-Vector3.UnitZ, turned);
                     Camera = chunk.Entities[i];
@@ -331,7 +331,7 @@ public static class Players
                 for (int i = 0; i < transforms.Length; i++)
                 {
                     Vector3 drawn = players[i].Placed ? Vector3.Lerp(players[i].Previous, players[i].Current, between) : Spawn;
-                    (transforms[i].TranslationX, transforms[i].TranslationY, transforms[i].TranslationZ) = (drawn.X, drawn.Y, drawn.Z);
+                    transforms[i].Translation = drawn;
                     Eye = drawn + new Vector3(0f, EyeLift, 0f);
                 }
             }

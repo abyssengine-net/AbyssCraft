@@ -1,5 +1,4 @@
 using System.Numerics;
-using System.Runtime.Intrinsics;
 using Abyss.Core;
 
 namespace AbyssCraft;
@@ -167,7 +166,7 @@ public static class Rockets
             if (flying.Smoke != 0)
             {
                 Vector3 tail = Tail(flying.At, flying.Way);
-                world.WriteTransform(flying.Smoke, Transform.Identity with { TranslationX = tail.X, TranslationY = tail.Y, TranslationZ = tail.Z });
+                world.WriteTransform(flying.Smoke, Transform.Identity with { Translation = tail });
             }
         }
 
@@ -300,7 +299,7 @@ public static class Rockets
             emitter = world.Instantiate(prefab, at, Quaternion.Identity);
         }
 
-        world.WriteTransform(emitter, Transform.Identity with { TranslationX = at.X, TranslationY = at.Y, TranslationZ = at.Z });
+        world.WriteTransform(emitter, Transform.Identity with { Translation = at });
         world.Particles.Emit(emitter, count);
     }
 
@@ -310,8 +309,8 @@ public static class Rockets
         Quaternion turned = Vector3.Dot(way, Vector3.UnitY) < -0.9999f
             ? Quaternion.CreateFromAxisAngle(Vector3.UnitX, MathF.PI)
             : Quaternion.Normalize(new Quaternion(Vector3.Cross(Vector3.UnitY, way), 1f + Vector3.Dot(Vector3.UnitY, way)));
-        Transform placed = Transform.Identity with { TranslationX = at.X, TranslationY = at.Y, TranslationZ = at.Z };
-        placed.Rotation = Vector128.Create(turned.X, turned.Y, turned.Z, turned.W);
+        Transform placed = Transform.Identity with { Translation = at };
+        placed.Rotation = turned;
         return placed;
     }
 
