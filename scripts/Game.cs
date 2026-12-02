@@ -92,7 +92,7 @@ public sealed class Game : IPlugin
             while (true)
             {
                 s_menu = true;
-                world.Ui.Find<Hud>()?.Showing(false);
+                world.Ui.Find<HudView>()?.Showing(false);
                 WorldStart? start = await Menus.Title(world, flow);
                 if (start is null)
                 {
@@ -107,7 +107,7 @@ public sealed class Game : IPlugin
 
                 s_session = session;
                 s_menu = false;
-                world.Ui.Find<Hud>()?.Showing(true);
+                world.Ui.Find<HudView>()?.Showing(true);
                 await Play(world, flow, session, icons, atlas);
                 session.End();
                 s_session = null;
@@ -167,7 +167,7 @@ public sealed class Game : IPlugin
                 {
                     if (s_session is not null && !s_menu && Icons is not null && input.Pressed(Actions.Player.Inventory))
                     {
-                        open = s_world.Ui.Open<InventoryScreen>(modal: true, sortOrder: 10);
+                        open = s_world.Ui.Open<InventoryView>(modal: true, sortOrder: 10);
                         s_world.Cursor.Unlock();
                         s_world.Cursor.Show();
                     }
@@ -175,7 +175,7 @@ public sealed class Game : IPlugin
                     continue;
                 }
 
-                InventoryScreen? screen = InventoryScreen.Current;
+                InventoryView? screen = InventoryView.Current;
                 screen?.Step(Icons!);
                 if (screen?.CloseAsked == true || input.Pressed(Actions.UI.Close) || s_session is null)
                 {
@@ -197,7 +197,7 @@ public sealed class Game : IPlugin
                 bool asked = s_session is not null && !s_menu && s_world.Input.Pressed(Actions.Player.Debug);
                 if (open == 0 && asked)
                 {
-                    open = s_world.Ui.Open<DebugScreen>(modal: false, sortOrder: 5);
+                    open = s_world.Ui.Open<DebugView>(modal: false, sortOrder: 5);
                 }
                 else if (open != 0 && (asked || s_session is null))
                 {
@@ -207,7 +207,7 @@ public sealed class Game : IPlugin
 
                 if (open != 0)
                 {
-                    s_world.Ui.Find<DebugScreen>()?.Step(s_world);
+                    s_world.Ui.Find<DebugView>()?.Step(s_world);
                 }
             }
         });
@@ -279,8 +279,8 @@ public sealed class Game : IPlugin
             }
 
             // X switches the mode, said on the HUD; not while the inventory is open over the world.
-            Hud? hud = world.Ui.Find<Hud>();
-            if (InventoryScreen.Current is null && world.Input.Pressed(Actions.Player.Mode))
+            HudView? hud = world.Ui.Find<HudView>();
+            if (InventoryView.Current is null && world.Input.Pressed(Actions.Player.Mode))
             {
                 Modes.Switch();
                 hud?.Say($"{Modes.Name(Modes.Current)} Mode");

@@ -4,7 +4,7 @@ namespace AbyssCraft;
 /// A new world, <c>ui/new-world.ui</c>: its name, its seed — a number, words, or nothing for a
 /// random one — and its mode, Survival until clicked, then Create, or Back to the title.
 /// </summary>
-partial class NewWorldScreen
+partial class NewWorldView
 {
     private Mode _mode;
 

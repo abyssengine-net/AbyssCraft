@@ -4,7 +4,7 @@ namespace AbyssCraft;
 /// The worlds saved, <c>ui/worlds.ui</c>, the last played first: one clicked is played, and one
 /// deleted, asked twice, is gone; Back goes to the title. Each row an instance of <c>ui/world-row.ui</c>.
 /// </summary>
-partial class WorldsScreen
+partial class WorldsView
 {
     private readonly List<WorldInfo> _worlds = [];
 
@@ -19,7 +19,7 @@ partial class WorldsScreen
         (Answered, Chosen) = (false, null);
         _worlds.Clear();
         _worlds.AddRange(WorldSave.List(World));
-        List.Bind(_worlds, (WorldRow row, WorldInfo info) => row.Show(info, this));
+        List.Bind(_worlds, (WorldRowView row, WorldInfo info) => row.Show(info, this));
         Empty.ToggleClass("hidden", _worlds.Count > 0);
     }
 

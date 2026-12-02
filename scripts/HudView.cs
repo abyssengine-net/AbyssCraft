@@ -9,7 +9,7 @@ namespace AbyssCraft;
 /// of breath, their breath as ten bubbles above its right (<see cref="Health"/>); a line said for a
 /// while above them; and the view reddened a moment as the player is hurt and whitened by a bomb.
 /// </summary>
-partial class Hud
+partial class HudView
 {
     // How long a line said stays, and the view red, in seconds; how long a whole flash takes to fade.
     private const float SayFor = 2.5f;
@@ -78,7 +78,7 @@ partial class Hud
     }
 
     /// <summary>Shows it, or hides all of it: hidden at the title, with no world to play.</summary>
-    internal void Showing(bool on) => Hud2.ToggleClass("hidden", !on);
+    internal void Showing(bool on) => Hud.ToggleClass("hidden", !on);
 
     /// <summary>Says <paramref name="text"/> above the bars for a while.</summary>
     internal void Say(string text)

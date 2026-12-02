@@ -1,7 +1,7 @@
 {
   "abyssScene": 1,
   "ui": {
-    "class": "NewWorldScreen"
+    "class": "NewWorldView"
   },
   "assets": [],
   "entities": [

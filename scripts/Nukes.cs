@@ -272,7 +272,7 @@ public static class Nukes
         float away = toBlast.Length();
         float seen = Math.Clamp(1f - (away / Seen), 0f, 1f);
         float looked = away > 0.01f && Vector3.Dot(Players.Facing, toBlast / away) < 0f && away > Radius ? 0.4f : 1f;
-        world.Ui.Find<Hud>()?.Dazzle(seen * looked);
+        world.Ui.Find<HudView>()?.Dazzle(seen * looked);
         Sky.Flare(seen);
 
         // The player thrown away from it, harder the nearer, and up; the items lying near too.

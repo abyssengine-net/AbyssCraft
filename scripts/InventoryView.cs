@@ -11,7 +11,7 @@ namespace AbyssCraft;
 /// of it, or throws away what the pointer carries (<see cref="Inventory.Take"/>). What the pointer
 /// carries is drawn just off its tip. E or Escape closes it, what it carries put back.
 /// </summary>
-partial class InventoryScreen
+partial class InventoryView
 {
     // Where what the pointer carries is drawn from its tip: down and to the right, so it never covers
     // the slot clicked.
@@ -22,7 +22,7 @@ partial class InventoryScreen
     private int _drawn = -1;
 
     /// <summary>The screen shown now, from its OnShown to its OnHidden; null while none is.</summary>
-    internal static InventoryScreen? Current { get; private set; }
+    internal static InventoryView? Current { get; private set; }
 
     /// <summary>Whether Escape asked it to close since it was shown.</summary>
     internal bool CloseAsked { get; private set; }

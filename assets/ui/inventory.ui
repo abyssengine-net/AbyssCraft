@@ -1,7 +1,7 @@
 {
   "abyssScene": 1,
   "ui": {
-    "class": "InventoryScreen"
+    "class": "InventoryView"
   },
   "assets": [],
   "entities": [

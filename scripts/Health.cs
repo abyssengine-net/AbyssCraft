@@ -172,7 +172,7 @@ public static class Health
         Players.Respawn(Near(streamer, fell));
         (Life, Breath, s_sinceHurt, s_healWait, s_drownWait) = (Most, MostBreath, HealAfter, HealEvery, 0f);
         Hurts++;
-        world.Ui.Find<Hud>()?.Say("You died");
+        world.Ui.Find<HudView>()?.Say("You died");
         Log.Info($"died at ({fell.X:F0}, {fell.Y:F0}, {fell.Z:F0})");
     }
 

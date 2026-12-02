@@ -10,7 +10,7 @@ namespace AbyssCraft;
 /// the player is, which way it faces, what it looks at and how the game keeps up; on the right what
 /// the game runs on. Written again ten times a second, in English numbers whatever the system's.
 /// </summary>
-partial class DebugScreen
+partial class DebugView
 {
     // How often the lines are written again, in seconds.
     private const float Every = 0.1f;

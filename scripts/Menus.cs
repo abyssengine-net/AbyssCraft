@@ -49,11 +49,11 @@ public static class Menus
     {
         while (true)
         {
-            MainMenu main = await Show<MainMenu>(world, flow, menu => menu.Chosen is not null);
+            MainMenuView main = await Show<MainMenuView>(world, flow, menu => menu.Chosen is not null);
             switch (main.Chosen)
             {
                 case TitleChoice.NewWorld:
-                    NewWorldScreen made = await Show<NewWorldScreen>(world, flow, screen => screen.Answered);
+                    NewWorldView made = await Show<NewWorldView>(world, flow, screen => screen.Answered);
                     if (made.Start is { } start)
                     {
                         return start;
@@ -61,7 +61,7 @@ public static class Menus
 
                     break;
                 case TitleChoice.LoadWorld:
-                    WorldsScreen saved = await Show<WorldsScreen>(world, flow, screen => screen.Answered);
+                    WorldsView saved = await Show<WorldsView>(world, flow, screen => screen.Answered);
                     if (saved.Chosen is { } info)
                     {
                         return new WorldStart(null, info.Seed, info);
@@ -69,7 +69,7 @@ public static class Menus
 
                     break;
                 case TitleChoice.Settings:
-                    await Show<SettingsScreen>(world, flow, screen => screen.Finished);
+                    await Show<SettingsView>(world, flow, screen => screen.Finished);
                     break;
                 default:
                     return null;
@@ -82,13 +82,13 @@ public static class Menus
     {
         while (true)
         {
-            PauseMenu paused = await Show<PauseMenu>(world, flow, menu => menu.Chosen is not null);
+            PauseMenuView paused = await Show<PauseMenuView>(world, flow, menu => menu.Chosen is not null);
             if (paused.Chosen != PauseChoice.Settings)
             {
                 return paused.Chosen ?? PauseChoice.Resume;
             }
 
-            await Show<SettingsScreen>(world, flow, screen => screen.Finished);
+            await Show<SettingsView>(world, flow, screen => screen.Finished);
         }
     }
 

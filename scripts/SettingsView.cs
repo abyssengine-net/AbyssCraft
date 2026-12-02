@@ -7,7 +7,7 @@ namespace AbyssCraft;
 /// view's width and the mouse stepped with − and +; VSync, the frame cap, the window, bloom and the
 /// depth of field clicked through. Each change applied at once and saved as Done leaves.
 /// </summary>
-partial class SettingsScreen
+partial class SettingsView
 {
     private GameSettings _settings = new();
 
