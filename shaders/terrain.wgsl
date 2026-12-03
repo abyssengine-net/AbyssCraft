@@ -10,15 +10,15 @@ import bevy_pbr::render::forward_io::{VertexOutput, FragmentOutput};
 import package::lighting::{Lighting, lit};
 
 struct Params {
-    tint: vec4<f32>, // = 1, 1, 1, 1
-    fire_color: vec4<f32>, // = 1, 0.7, 0.4, 1
-    crystal_color: vec4<f32>, // = 0.45, 0.85, 1, 1
-    roughness: f32, // = 1
-    reflectance: f32, // = 0.15
-    cutoff: f32, // = 0.5
-    daylight: f32, // = 1
-    light: vec4<f32>, // = 1, 1, 1, 1
-    held_light: vec4<f32>, // = 0, 0, 0, 0
+    @color tint: vec4<f32>,
+    @color @default(1.0, 0.7, 0.4, 1.0) fire_color: vec4<f32>,
+    @color @default(0.45, 0.85, 1.0, 1.0) crystal_color: vec4<f32>,
+    @default(1.0) @range(0.0, 1.0) roughness: f32,
+    @default(0.15) @range(0.0, 1.0) reflectance: f32,
+    @default(0.5) @range(0.0, 1.0) cutoff: f32,
+    @default(1.0) @range(0.0, 1.0) daylight: f32,
+    @default(1.0, 1.0, 1.0, 1.0) light: vec4<f32>,
+    held_light: vec4<f32>,
 }
 
 @group(constants::MATERIAL_BIND_GROUP) @binding(0) var<uniform> params: Params;

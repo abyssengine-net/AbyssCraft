@@ -5,11 +5,11 @@
 import bevy_pbr::render::forward_io::VertexOutput;
 
 struct Params {
-    core: vec4<f32>, // = 1, 0.98, 0.84, 1
-    middle: vec4<f32>, // = 1, 0.9, 0.5, 1
-    rim: vec4<f32>, // = 1, 0.76, 0.28, 1
-    pixels: f32, // = 8
-    shine: f32, // = 1
+    @color @default(1.0, 0.98, 0.84, 1.0) core: vec4<f32>,
+    @color @default(1.0, 0.9, 0.5, 1.0) middle: vec4<f32>,
+    @color @default(1.0, 0.76, 0.28, 1.0) rim: vec4<f32>,
+    @default(8.0) pixels: f32,
+    @default(1.0) shine: f32,
 }
 
 @group(constants::MATERIAL_BIND_GROUP) @binding(0) var<uniform> params: Params;

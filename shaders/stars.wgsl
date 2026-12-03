@@ -5,7 +5,7 @@
 import bevy_pbr::render::forward_io::VertexOutput;
 
 struct Params {
-    shine: f32, // = 1
+    @default(1.0) shine: f32,
 }
 
 @group(constants::MATERIAL_BIND_GROUP) @binding(0) var<uniform> params: Params;

@@ -6,13 +6,13 @@
 import bevy_pbr::render::forward_io::VertexOutput;
 
 struct Params {
-    cloud: vec4<f32>, // = 1, 1, 1, 1
-    sky: vec4<f32>, // = 0.31, 0.53, 0.96, 1
-    top: vec4<f32>, // = 0.09, 0.21, 0.83, 1
-    eye: vec4<f32>, // = 0, 0, 112, 192
-    seen: vec4<f32>, // = 64, 1.047, 0, 0
-    toward: vec4<f32>, // = 0, 1, 0, 24
-    glow: vec4<f32>, // = 0, 0, 0, 0
+    @color cloud: vec4<f32>,
+    @color @default(0.31, 0.53, 0.96, 1.0) sky: vec4<f32>,
+    @color @default(0.09, 0.21, 0.83, 1.0) top: vec4<f32>,
+    @default(0.0, 0.0, 112.0, 192.0) eye: vec4<f32>,
+    @default(64.0, 1.047, 0.0, 0.0) seen: vec4<f32>,
+    @default(0.0, 1.0, 0.0, 24.0) toward: vec4<f32>,
+    glow: vec4<f32>,
 }
 
 @group(constants::MATERIAL_BIND_GROUP) @binding(0) var<uniform> params: Params;
