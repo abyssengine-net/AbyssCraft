@@ -1,4 +1,4 @@
-﻿<Project Sdk="AbyssEngine.Sdk/0.12.1">
+﻿<Project Sdk="AbyssEngine.Sdk/0.13.0">
 
   <!-- Tools run on their own (dotnet run tools/BlockTextures.cs); they are not the game's code. -->
   <ItemGroup>
